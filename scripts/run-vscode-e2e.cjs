@@ -32,6 +32,8 @@ async function main() {
   // runner-owned .vscode-test directory; never reuse the user's profile.
   const executable = vscodeExecutablePath || await downloadAndUnzipVSCode({ version: '1.85.2' });
   const profileRoot = path.join(root, '.vscode-test', 'e2e-profile');
+  const workspaceRoot = path.join(profileRoot, 'workspace');
+  fs.mkdirSync(workspaceRoot, { recursive: true });
   const args = [
     `--extensionTestsPath=${path.join(root, 'test', 'e2e', 'extensionHost.cjs')}`,
     `--extensionDevelopmentPath=${extensionRoot}`,
@@ -40,7 +42,8 @@ async function main() {
     '--disable-updates',
     '--skip-welcome',
     '--skip-release-notes',
-    '--disable-workspace-trust'
+    '--disable-workspace-trust',
+    workspaceRoot
   ];
   // Some restricted Windows runners deny Electron's cache/network sandbox
   // setup before the Extension Host starts. This opt-in diagnostic mode is

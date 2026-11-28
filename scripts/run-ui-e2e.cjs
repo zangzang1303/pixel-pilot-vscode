@@ -1,0 +1,142 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { spawn, spawnSync } = require('node:child_process');
+
+const root = path.resolve(__dirname, '..');
+const profile = path.join(root, '.vscode-test', 'ui-profile');
+const candidates = [
+  process.env.VSCODE_EXECUTABLE_PATH,
+  path.join(process.env.LOCALAPPDATA || '', 'Programs', 'Microsoft VS Code', 'Code.exe'),
+  'C:\\Program Files\\Microsoft VS Code\\Code.exe'
+].filter(Boolean);
+const environment = { ...process.env };
+delete environment.ELECTRON_RUN_AS_NODE;
+const executable = candidates.find(candidate => fs.existsSync(candidate) &&
+  spawnSync(candidate, ['--version'], { env: environment, encoding: 'utf8' }).status === 0);
+if (!executable) throw new Error('VS Code desktop executable is required for UI E2E.');
+
+const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+class CDP {
+  constructor(socket) {
+    this.socket = socket;
+    this.id = 0;
+    this.pending = new Map();
+    socket.addEventListener('message', event => {
+      const message = JSON.parse(event.data);
+      const pending = this.pending.get(message.id);
+      if (!pending) return;
+      this.pending.delete(message.id);
+      clearTimeout(pending.timeout);
+      message.error ? pending.reject(new Error(JSON.stringify(message.error))) : pending.resolve(message.result);
+    });
+    socket.addEventListener('close', () => {
+      for (const pending of this.pending.values()) {
+        clearTimeout(pending.timeout);
+        pending.reject(new Error('VS Code DevTools connection closed.'));
+      }
+      this.pending.clear();
+    });
+  }
+  call(method, params = {}, sessionId) {
+    const id = ++this.id;
+    return new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => {
+        this.pending.delete(id);
+        reject(new Error(`DevTools ${method} timed out.`));
+      }, 10000);
+      this.pending.set(id, { resolve, reject, timeout });
+      this.socket.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
+    });
+  }
+  async evaluate(expression, sessionId) {
+    const result = await this.call('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }, sessionId);
+    if (result.exceptionDetails) throw new Error(JSON.stringify(result.exceptionDetails));
+    return result.result.value;
+  }
+}
+
+async function connect(url) {
+  const socket = new WebSocket(url);
+  await new Promise((resolve, reject) => {
+    socket.addEventListener('open', resolve, { once: true });
+    socket.addEventListener('error', reject, { once: true });
+  });
+  return new CDP(socket);
+}
+
+async function main() {
+  fs.mkdirSync(profile, { recursive: true });
+  const port = 10000 + Math.floor(Math.random() * 20000);
+  const child = spawn(executable, [
+    `--remote-debugging-port=${port}`,
+    `--user-data-dir=${path.join(profile, 'user-data')}`,
+    `--extensions-dir=${path.join(profile, 'extensions')}`,
+    `--extensionDevelopmentPath=${root}`,
+    '--disable-workspace-trust', '--disable-updates', '--skip-welcome', '--skip-release-notes',
+    root
+  ], { env: environment, windowsHide: true, stdio: 'ignore' });
+  let cdp;
+  try {
+    let page;
+    for (let attempt = 0; attempt < 80; attempt++) {
+      try {
+        const response = await fetch(`http://127.0.0.1:${port}/json`);
+        if (response.ok) page = (await response.json()).find(target => target.type === 'page');
+      } catch { /* VS Code is starting. */ }
+      if (page) break;
+      await delay(250);
+    }
+    assert.ok(page, 'VS Code CDP page did not start.');
+    cdp = await connect(page.webSocketDebuggerUrl);
+    let sessionId;
+    for (let attempt = 0; attempt < 80; attempt++) {
+      const targets = await cdp.call('Target.getTargets');
+      const frame = targets.targetInfos.find(target => target.type === 'iframe' && target.url.includes('pixel-pilot'));
+      if (frame) {
+        sessionId = (await cdp.call('Target.attachToTarget', { targetId: frame.targetId, flatten: true })).sessionId;
+        break;
+      }
+      await delay(250);
+    }
+    assert.ok(sessionId, 'Pixel Pilot Studio webview did not render.');
+    await cdp.call('Runtime.enable', {}, sessionId);
+    const expression = script => `(() => { const doc = document.getElementById('active-frame')?.contentDocument || document; ${script} })()`;
+    let buttons;
+    for (let attempt = 0; attempt < 40; attempt++) {
+      buttons = await cdp.evaluate(expression("return [...doc.querySelectorAll('button')].map(button => button.innerText.trim());"), sessionId);
+      if (buttons.some(label => label === 'Sinh ảnh')) break;
+      await delay(250);
+    }
+    const emptyCanvasGuard = await cdp.evaluate(expression("const region = doc.querySelector('[aria-label=\"Khung vẽ chỉnh sửa ảnh\"]'); return Boolean(region?.querySelector('button[title=\"Brush Tool (Draw inpaint mask)\"]:disabled') && region?.querySelector('button[title=\"Eraser Tool\"]:disabled'));"), sessionId);
+    assert.equal(emptyCanvasGuard, true, 'Mask tools must be disabled before an image is loaded.');
+    const tabs = [
+      ['Sinh ảnh', 'Sinh ảnh mới từ văn bản', 'border-indigo-500'],
+      ['Chỉnh sửa', 'Bộ công cụ chỉnh sửa ảnh AI (Tách nền, Inpaint, Upscale...)', 'border-purple-500'],
+      ['Dev Tools', 'Tiện ích Code, OCR, Nén ảnh', 'border-cyan-500'],
+      ['Copilot', 'Trò chuyện và điều khiển AI bằng câu lệnh tự nhiên', 'border-emerald-500']
+    ];
+    for (const [label, title, activeClass] of tabs) {
+      assert.ok(buttons.includes(label), `Studio is missing ${label} tab.`);
+      const clicked = await cdp.evaluate(expression(`const button = [...doc.querySelectorAll('button')].find(item => item.title === ${JSON.stringify(title)}); if (!button) return false; button.click(); return true;`), sessionId);
+      assert.equal(clicked, true, `${label} tab should accept a click.`);
+      await delay(100);
+      if (label === 'Copilot') {
+        const agentVisible = await cdp.evaluate(expression("return Boolean(doc.querySelector('section[aria-label=\"Pixel Pilot image editing agent\"] textarea'));"), sessionId);
+        assert.equal(agentVisible, true, 'Copilot tab should show the agent composer.');
+        const emptySendDisabled = await cdp.evaluate(expression("return Boolean(doc.querySelector('section[aria-label=\"Pixel Pilot image editing agent\"] button[aria-label=\"Gửi yêu cầu\"]:disabled'));"), sessionId);
+        assert.equal(emptySendDisabled, true, 'Empty Copilot request must not be sent.');
+      } else {
+        const actualClass = await cdp.evaluate(expression(`const button = [...doc.querySelectorAll('button')].find(item => item.title === ${JSON.stringify(title)}); return button?.className || '';`), sessionId);
+        assert.ok(actualClass.split(/\s+/).includes(activeClass), `${label} tab should become active after clicking; classes: ${actualClass}`);
+      }
+    }
+    console.log('Studio UI E2E passed: React navigation and empty-image/input guards.');
+  } finally {
+    cdp?.socket.close();
+    child.kill();
+  }
+}
+
+main().catch(error => { console.error(error); process.exitCode = 1; });

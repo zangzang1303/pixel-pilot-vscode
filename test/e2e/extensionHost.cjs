@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict');
+const path = require('node:path');
 const vscode = require('vscode');
 
 async function run() {
@@ -45,6 +46,32 @@ async function run() {
   // Sharp is local and needs no provider or credential in this isolated profile.
   const setupReport = await vscode.commands.executeCommand('pixelPilot.diagnoseSetup', 'sharp');
   assert.match(setupReport, /\[PASS\] Sharp/);
+
+  // Exercise a public image command in the real Extension Host. The fixture
+  // and output live in the runner-owned workspace, never in the user's files.
+  const workspace = vscode.workspace.workspaceFolders?.[0]?.uri;
+  assert.ok(workspace, 'E2E must open an isolated workspace.');
+  const sharp = require(path.join(extension.extensionPath, 'node_modules', 'sharp'));
+  const fixtureName = `e2e-source-${Date.now()}`;
+  const inputUri = vscode.Uri.joinPath(workspace, `${fixtureName}.png`);
+  const outputUri = vscode.Uri.joinPath(workspace, 'assets', `${fixtureName}_upscaled.png`);
+  const input = await sharp({ create: {
+    width: 3, height: 2, channels: 4,
+    background: { r: 25, g: 75, b: 125, alpha: 1 }
+  } }).png().toBuffer();
+  await vscode.workspace.fs.writeFile(inputUri, input);
+  try {
+    await vscode.commands.executeCommand('pixel-pilot.upscaleImage', inputUri);
+    const output = await vscode.workspace.fs.readFile(outputUri);
+    const metadata = await sharp(Buffer.from(output)).metadata();
+    assert.equal(metadata.format, 'png');
+    assert.equal(metadata.width, 6);
+    assert.equal(metadata.height, 4);
+  } finally {
+    await vscode.workspace.fs.delete(inputUri, { useTrash: false });
+    try { await vscode.workspace.fs.delete(outputUri, { useTrash: false }); }
+    catch (error) { if (error.code !== 'FileNotFound') throw error; }
+  }
 }
 
 module.exports = { run };

@@ -209,6 +209,7 @@
     "benchmark:performance": "npm run compile && node scripts/benchmark-performance.cjs",
     "test": "npm run compile && node scripts/run-tests.cjs",
     "test:e2e": "npm run build && node scripts/run-vscode-e2e.cjs",
+    "test:e2e:ui": "npm run build && node --experimental-websocket scripts/run-ui-e2e.cjs",
     "test:e2e:vsix": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run-vsix-e2e.ps1",
     "check": "npm run build && npm test",
     "package:smoke": "npm pack --dry-run",
