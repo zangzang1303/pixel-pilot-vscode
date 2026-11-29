@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const path = require('node:path');
 const vscode = require('vscode');
 
@@ -61,6 +62,40 @@ async function run() {
   } }).png().toBuffer();
   await vscode.workspace.fs.writeFile(inputUri, input);
   try {
+    // The public Studio command must hand an image to the Host, create a
+    // session, and persist its DAG in this runner-owned VS Code profile.
+    await vscode.commands.executeCommand('pixel-pilot.openStudio', inputUri);
+    const storePath = path.resolve(workspace.fsPath, '..', 'user-data', 'User',
+      'globalStorage', extension.id, '.pixelpilot_sessions.json');
+    let storedSession;
+    let migratedStore;
+    const sessionDeadline = Date.now() + 5000;
+    while (Date.now() < sessionDeadline) {
+      if (fs.existsSync(storePath)) {
+        const store = JSON.parse(fs.readFileSync(storePath, 'utf8'));
+        storedSession = store.sessions?.find(session => session.title === `${fixtureName}.png`);
+        if (storedSession) {
+          assert.equal(store.schemaVersion, 2);
+          migratedStore = store;
+          break;
+        }
+      }
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+    assert.ok(storedSession, 'Opening an image in Studio must persist its session.');
+    assert.ok(migratedStore.sessions.some(session => session.sessionId === 'e2e-legacy-session'),
+      'The v1 session must survive migration and a new image session.');
+    const backups = fs.readdirSync(path.dirname(storePath)).filter(name =>
+      name.startsWith('.pixelpilot_sessions.json.v1.bak.'));
+    assert.ok(backups.length > 0, 'Migrating the v1 store must create a backup.');
+    const backup = JSON.parse(fs.readFileSync(path.join(path.dirname(storePath), backups.at(-1)), 'utf8'));
+    assert.equal(backup[0]?.sessionId, 'e2e-legacy-session');
+    assert.ok(storedSession.nodes[storedSession.rootNodeId].outputImageUri,
+      'The persisted root must reference the loaded image artifact.');
+    const { SessionManager } = require(path.join(extension.extensionPath, 'out', 'services', 'session', 'SessionManager'));
+    const reopened = new SessionManager(path.dirname(storePath)).getSession(storedSession.sessionId);
+    assert.equal(reopened?.title, `${fixtureName}.png`, 'A new SessionManager must reopen the Host-written session.');
+
     await vscode.commands.executeCommand('pixel-pilot.upscaleImage', inputUri);
     const output = await vscode.workspace.fs.readFile(outputUri);
     const metadata = await sharp(Buffer.from(output)).metadata();

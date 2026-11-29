@@ -34,6 +34,20 @@ async function main() {
   const profileRoot = path.join(root, '.vscode-test', 'e2e-profile');
   const workspaceRoot = path.join(profileRoot, 'workspace');
   fs.mkdirSync(workspaceRoot, { recursive: true });
+  // Seed only the runner-owned profile with a v1 store. Opening a real image
+  // below must migrate it through the extension's normal session write path.
+  const storeRoot = path.join(profileRoot, 'user-data', 'User', 'globalStorage', 'pixel-pilot-team.pixel-pilot-vscode');
+  fs.mkdirSync(storeRoot, { recursive: true });
+  const legacyStore = [{
+    sessionId: 'e2e-legacy-session', title: 'Legacy session', createdAt: 1, updatedAt: 1,
+    rootNodeId: 'node_0_root', currentNodeId: 'node_0_root', messages: [],
+    nodes: { node_0_root: {
+      nodeId: 'node_0_root', parentId: null, childrenIds: [], timestamp: 1,
+      operation: 'original', operationLabel: 'Original', inputImageUri: '', outputImageUri: '',
+      metrics: { model: 'Input Source', latencyMs: 0, costUsd: 0 }
+    } }
+  }];
+  fs.writeFileSync(path.join(storeRoot, '.pixelpilot_sessions.json'), JSON.stringify(legacyStore, null, 2));
   const args = [
     `--extensionTestsPath=${path.join(root, 'test', 'e2e', 'extensionHost.cjs')}`,
     `--extensionDevelopmentPath=${extensionRoot}`,
