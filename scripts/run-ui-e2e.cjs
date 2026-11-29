@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawn, spawnSync } = require('node:child_process');
+const { downloadAndUnzipVSCode } = require('@vscode/test-electron');
 
 const root = path.resolve(__dirname, '..');
 const profile = path.join(root, '.vscode-test', 'ui-profile');
@@ -12,9 +13,11 @@ const candidates = [
 ].filter(Boolean);
 const environment = { ...process.env };
 delete environment.ELECTRON_RUN_AS_NODE;
-const executable = candidates.find(candidate => fs.existsSync(candidate) &&
-  spawnSync(candidate, ['--version'], { env: environment, encoding: 'utf8' }).status === 0);
-if (!executable) throw new Error('VS Code desktop executable is required for UI E2E.');
+const localExecutable = candidates.find(candidate => {
+  if (!fs.existsSync(candidate)) return false;
+  const probe = spawnSync(candidate, ['--version'], { env: environment, encoding: 'utf8' });
+  return probe.status === 0 && !/^v\d+\./.test((probe.stdout || '').trim());
+});
 
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -67,6 +70,9 @@ async function connect(url) {
 }
 
 async function main() {
+  // The Windows CI runner has no system installation. Reuse the same cached
+  // VS Code test build as run-vscode-e2e.cjs when no desktop binary is present.
+  const executable = localExecutable || await downloadAndUnzipVSCode({ version: '1.85.2' });
   fs.mkdirSync(profile, { recursive: true });
   const port = 10000 + Math.floor(Math.random() * 20000);
   const child = spawn(executable, [
