@@ -45,7 +45,13 @@ Write-Host '============================================================' -Foreg
 Write-Host "Workspace: $projectRoot" -ForegroundColor DarkGray
 
 if (-not (Get-Command node.exe -ErrorAction SilentlyContinue)) {
-    throw 'Node.js was not found in PATH. Install Node.js 20 LTS or newer.'
+    throw 'Node.js was not found in PATH. Install Node.js 20.19+ or 22.12+ for the webview build.'
+}
+$nodeVersion = [version]((& node.exe -p 'process.versions.node').Trim())
+if (($nodeVersion.Major -eq 20 -and $nodeVersion.Minor -lt 19) -or
+    ($nodeVersion.Major -eq 22 -and $nodeVersion.Minor -lt 12) -or
+    $nodeVersion.Major -lt 20 -or $nodeVersion.Major -eq 21) {
+    throw "Node.js $nodeVersion is unsupported by the webview build. Install Node.js 20.19+ or 22.12+."
 }
 if (-not (Get-Command npm.cmd -ErrorAction SilentlyContinue)) {
     throw 'npm was not found in PATH.'
