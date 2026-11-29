@@ -366,3 +366,8 @@ Working-tree checks after T01?T07 slices and FLUX preview apply/discard wiring:
 - GitHub Actions [run 46260606783](https://github.com/zangzang1303/pixel-pilot-vscode/actions/runs/46260606783) passed on `main` at commit `00b170d`: Linux build, lint, regression and package-manifest checks; Windows build, VSIX packaging, source Extension Host E2E, Studio UI interaction smoke, and installed VSIX Extension Host E2E.
 - The UI runner downloads the pinned VS Code 1.85.2 test build when no system installation exists. The isolated VSIX install smoke uses that build's `bin/code.cmd` on the Windows runner. The earlier CI failures were missing system VS Code executables, not failed extension assertions.
 - The CI result verifies these automated flows on a GitHub-hosted Windows image. It does not establish a clean Windows VM install, upgrade/migration, mask/box/preview/cancel/session UI flows, live provider quality, rights-cleared holdout evaluation, or pilot acceptance. T20 and T23 remain partial.
+
+### T20 image-loaded Studio control smoke — 29/11/2026
+
+- The Studio UI E2E now sends a deterministic 128×128 PNG through the webview's `setImage` message, waits for the real Electron-rendered canvas to initialize, and verifies enabled Brush/Eraser controls, exclusive mode switching, and the FLUX box form's disabled submit state when no valid region and text exist. The local `npm.cmd run test:e2e:ui` run passed.
+- This checks React UI behavior with a simulated Host image message. It does not exercise image opening through the Host, drawing a mask or box, a Runware request, preview/apply/discard, cancellation, or session changes. Those T20 flows still require interactive E2E evidence.

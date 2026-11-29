@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawn, spawnSync } = require('node:child_process');
 const { downloadAndUnzipVSCode } = require('@vscode/test-electron');
+const sharp = require('sharp');
 
 const root = path.resolve(__dirname, '..');
 const profile = path.join(root, '.vscode-test', 'ui-profile');
@@ -123,22 +124,46 @@ async function main() {
       ['Dev Tools', 'Tiện ích Code, OCR, Nén ảnh', 'border-cyan-500'],
       ['Copilot', 'Trò chuyện và điều khiển AI bằng câu lệnh tự nhiên', 'border-emerald-500']
     ];
-    for (const [label, title, activeClass] of tabs) {
+    for (const [label, title, activeClass] of tabs.slice(0, 3)) {
       assert.ok(buttons.includes(label), `Studio is missing ${label} tab.`);
       const clicked = await cdp.evaluate(expression(`const button = [...doc.querySelectorAll('button')].find(item => item.title === ${JSON.stringify(title)}); if (!button) return false; button.click(); return true;`), sessionId);
       assert.equal(clicked, true, `${label} tab should accept a click.`);
       await delay(100);
-      if (label === 'Copilot') {
-        const agentVisible = await cdp.evaluate(expression("return Boolean(doc.querySelector('section[aria-label=\"Pixel Pilot image editing agent\"] textarea'));"), sessionId);
-        assert.equal(agentVisible, true, 'Copilot tab should show the agent composer.');
-        const emptySendDisabled = await cdp.evaluate(expression("return Boolean(doc.querySelector('section[aria-label=\"Pixel Pilot image editing agent\"] button[aria-label=\"Gửi yêu cầu\"]:disabled'));"), sessionId);
-        assert.equal(emptySendDisabled, true, 'Empty Copilot request must not be sent.');
-      } else {
-        const actualClass = await cdp.evaluate(expression(`const button = [...doc.querySelectorAll('button')].find(item => item.title === ${JSON.stringify(title)}); return button?.className || '';`), sessionId);
-        assert.ok(actualClass.split(/\s+/).includes(activeClass), `${label} tab should become active after clicking; classes: ${actualClass}`);
-      }
+      const actualClass = await cdp.evaluate(expression(`const button = [...doc.querySelectorAll('button')].find(item => item.title === ${JSON.stringify(title)}); return button?.className || '';`), sessionId);
+      assert.ok(actualClass.split(/\s+/).includes(activeClass), `${label} tab should become active after clicking; classes: ${actualClass}`);
     }
-    console.log('Studio UI E2E passed: React navigation and empty-image/input guards.');
+    // Supply a deterministic image through the same message consumed by the
+    // React webview, then exercise its image-dependent controls in Electron.
+    const image = await sharp({ create: { width: 128, height: 128, channels: 4, background: '#4477aa' } }).png().toBuffer();
+    const imageUrl = `data:image/png;base64,${image.toString('base64')}`;
+    await cdp.evaluate(expression(`doc.defaultView.postMessage({ command: 'setImage', dataUrl: ${JSON.stringify(imageUrl)} }, '*'); return true;`), sessionId);
+    const editTitle = tabs.find(([label]) => label === 'Chỉnh sửa')[1];
+    await cdp.evaluate(expression(`doc.querySelector('button[title=${JSON.stringify(editTitle)}]').click(); return true;`), sessionId);
+    let imageReady = false;
+    for (let attempt = 0; attempt < 40; attempt++) {
+      imageReady = await cdp.evaluate(expression("const brush = doc.querySelector('button[title=\"Brush Tool (Draw inpaint mask)\"]'); return Boolean(brush && !brush.disabled && brush.closest('[role=region]')?.querySelector('canvas')?.width === 128);"), sessionId);
+      if (imageReady) break;
+      await delay(250);
+    }
+    assert.equal(imageReady, true, 'Loaded image should enable the mask tools and initialize the canvas.');
+    await cdp.evaluate(expression("doc.querySelector('button[title=\"Brush Tool (Draw inpaint mask)\"]').click(); return true;"), sessionId);
+    const brushSelected = await cdp.evaluate(expression("return doc.querySelector('button[title=\"Brush Tool (Draw inpaint mask)\"]').getAttribute('aria-pressed');"), sessionId);
+    assert.equal(brushSelected, 'true', 'Brush should become active after selecting it.');
+    await cdp.evaluate(expression("doc.querySelector('button[title=\"Eraser Tool\"]').click(); return true;"), sessionId);
+    const modes = await cdp.evaluate(expression("return ['Brush Tool (Draw inpaint mask)', 'Eraser Tool'].map(title => doc.querySelector(`button[title=\"${title}\"]`).getAttribute('aria-pressed'));"), sessionId);
+    assert.deepEqual(modes, ['false', 'true'], 'Eraser should replace Brush mode.');
+    await cdp.evaluate(expression("doc.querySelector('button[title^=\"Khoanh vùng đối tượng\"]').click(); return true;"), sessionId);
+    const boxGuard = await cdp.evaluate(expression("const region = doc.querySelector('button[title^=\"Khoanh vùng đối tượng\"]').closest('[role=region]'); return Boolean(region.querySelector('button[title^=\"Khoanh vùng đối tượng\"]').getAttribute('aria-pressed') === 'true' && region.querySelector('input[aria-label=\"Mô tả đối tượng\"]') && region.querySelector('button:disabled')?.textContent.includes('Chỉnh bằng Runware'));"), sessionId);
+    assert.equal(boxGuard, true, 'Box edit must require a selected region and text before submission.');
+    const copilotTitle = tabs.find(([label]) => label === 'Copilot')[1];
+    const copilotClicked = await cdp.evaluate(expression(`const button = [...doc.querySelectorAll('button')].find(item => item.title === ${JSON.stringify(copilotTitle)}); if (!button) return false; button.click(); return true;`), sessionId);
+    assert.equal(copilotClicked, true, 'Copilot tab should accept a click.');
+    await delay(100);
+    const agentVisible = await cdp.evaluate(expression("return Boolean(doc.querySelector('section[aria-label=\"Pixel Pilot image editing agent\"] textarea'));"), sessionId);
+    assert.equal(agentVisible, true, 'Copilot tab should show the agent composer.');
+    const emptySendDisabled = await cdp.evaluate(expression("return Boolean(doc.querySelector('section[aria-label=\"Pixel Pilot image editing agent\"] button[aria-label=\"Gửi yêu cầu\"]:disabled'));"), sessionId);
+    assert.equal(emptySendDisabled, true, 'Empty Copilot request must not be sent.');
+    console.log('Studio UI E2E passed: React navigation, image loading, mask modes, and box validation.');
   } finally {
     cdp?.socket.close();
     child.kill();
