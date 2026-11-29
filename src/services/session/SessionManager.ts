@@ -3,6 +3,8 @@ import fs from 'fs';
 import path from 'path';
 import { ImageSession, HistoryNode, OperationType, NodeMetrics, ChatMessage } from './types';
 
+class UnsupportedSessionSchemaError extends Error {}
+
 export class SessionManager {
   private static readonly STORE_SCHEMA_VERSION = 2;
   private sessions: Map<string, ImageSession> = new Map();
@@ -66,6 +68,10 @@ export class SessionManager {
     try {
       const raw = fs.readFileSync(this.storageFilePath, 'utf-8');
       const stored = JSON.parse(raw) as ImageSession[] | { schemaVersion?: number; activeSessionId: string | null; sessions: ImageSession[] };
+      if (!Array.isArray(stored) && typeof stored.schemaVersion === 'number'
+        && stored.schemaVersion > SessionManager.STORE_SCHEMA_VERSION) {
+        throw new UnsupportedSessionSchemaError(`Session store schema ${stored.schemaVersion} is newer than this Pixel Pilot version supports. Update the extension before opening this profile.`);
+      }
       const list = Array.isArray(stored) ? stored : stored.sessions;
       if (!Array.isArray(list)) throw new Error('Invalid session store');
       for (const s of list) {
@@ -82,7 +88,8 @@ export class SessionManager {
       if (Array.isArray(stored) || stored.schemaVersion !== SessionManager.STORE_SCHEMA_VERSION) {
         this.legacyBackupPath = `${this.storageFilePath}.v1.bak.${Date.now()}`;
       }
-    } catch {
+    } catch (error) {
+      if (error instanceof UnsupportedSessionSchemaError) throw error;
       console.warn('Pixel Pilot session store was malformed and has been quarantined.');
       try {
         const quarantinePath = `${this.storageFilePath}.corrupt.${Date.now()}`;

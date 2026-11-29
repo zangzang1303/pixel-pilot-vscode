@@ -73,7 +73,14 @@ async function main() {
     provider: 'ComfyUI local loopback',
     system: {
       os: process.platform,
-      comfySystem: systemStats.system || null,
+      // /system_stats includes argv and local directory paths. Keep only
+      version facts needed to reproduce this report in a public repository.
+      comfySystem: systemStats.system ? {
+        comfyui_version: systemStats.system.comfyui_version,
+        python_version: systemStats.system.python_version,
+        pytorch_version: systemStats.system.pytorch_version,
+        deploy_environment: systemStats.system.deploy_environment
+      } : null,
       requiredNode: 'LoadBackgroundRemovalModel'
     },
     limitations: [

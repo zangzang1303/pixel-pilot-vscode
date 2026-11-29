@@ -1,52 +1,14 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-11-03T05:43:09.948Z",
+  "generatedAt": "2026-11-29T13:12:25.451Z",
   "provider": "ComfyUI local loopback",
   "system": {
     "os": "win32",
     "comfySystem": {
-      "os": "win32",
-      "ram_total": 16781979648,
-      "ram_free": 1602621440,
-      "comfyui_version": "0.39.0",
-      "required_frontend_version": "1.53.10",
-      "installed_templates_version": "0.11.76",
-      "required_templates_version": "0.11.76",
-      "comfy_package_versions": [
-        {
-          "name": "comfyui-frontend-package",
-          "installed": "1.53.10",
-          "required": "1.53.10"
-        },
-        {
-          "name": "comfyui-workflow-templates",
-          "installed": "0.11.76",
-          "required": "0.11.76"
-        },
-        {
-          "name": "comfyui-embedded-docs",
-          "installed": "0.5.13",
-          "required": "0.5.13"
-        },
-        {
-          "name": "comfy-kitchen",
-          "installed": "0.2.37",
-          "required": "0.2.37"
-        },
-        {
-          "name": "comfy-aimdo",
-          "installed": "0.5.5",
-          "required": "0.5.5"
-        }
-      ],
-      "python_version": "3.13.14 (tags/v3.13.14:fd17997, Jun 10 2026, 13:03:48) [MSC v.1944 64 bit (AMD64)]",
-      "pytorch_version": "2.13.0+cu126",
-      "embedded_python": true,
-      "deploy_environment": "local-portable",
-      "argv": [
-        "ComfyUI\\main.py",
-        "--windows-standalone-build"
-      ]
+      "comfyui_version": "0.42.0",
+      "python_version": "3.12.3 (tags/v3.12.3:f6650f9, Apr  9 2024, 14:05:25) [MSC v.1938 64 bit (AMD64)]",
+      "pytorch_version": "2.14.1+cu130",
+      "deploy_environment": "local-git"
     },
     "requiredNode": "LoadBackgroundRemovalModel"
   },
@@ -57,7 +19,7 @@
   "runs": [
     {
       "run": 1,
-      "startedAt": "2026-11-03T05:42:56.941Z",
+      "startedAt": "2026-11-29T13:12:11.018Z",
       "provider": "comfyui",
       "model": "selfie_multiclass.onnx + ComfyUI foreground model (runtime-resolved)",
       "fixture": "test_images/01_original/TC1.jpg",
@@ -70,11 +32,11 @@
         "bytes": 749139,
         "changedPixels": 8284
       },
-      "durationMs": 6091
+      "durationMs": 6666
     },
     {
       "run": 2,
-      "startedAt": "2026-11-03T05:43:03.033Z",
+      "startedAt": "2026-11-29T13:12:17.684Z",
       "provider": "comfyui",
       "model": "selfie_multiclass.onnx + ComfyUI foreground model (runtime-resolved)",
       "fixture": "test_images/01_original/TC1.jpg",
@@ -87,11 +49,11 @@
         "bytes": 749139,
         "changedPixels": 8284
       },
-      "durationMs": 3827
+      "durationMs": 3843
     },
     {
       "run": 3,
-      "startedAt": "2026-11-03T05:43:06.860Z",
+      "startedAt": "2026-11-29T13:12:21.527Z",
       "provider": "comfyui",
       "model": "selfie_multiclass.onnx + ComfyUI foreground model (runtime-resolved)",
       "fixture": "test_images/01_original/TC1.jpg",
@@ -104,7 +66,7 @@
         "bytes": 749139,
         "changedPixels": 8284
       },
-      "durationMs": 3087
+      "durationMs": 3924
     }
   ]
 }

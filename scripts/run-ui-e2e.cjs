@@ -149,12 +149,49 @@ async function main() {
     await cdp.evaluate(expression("doc.querySelector('button[title=\"Brush Tool (Draw inpaint mask)\"]').click(); return true;"), sessionId);
     const brushSelected = await cdp.evaluate(expression("return doc.querySelector('button[title=\"Brush Tool (Draw inpaint mask)\"]').getAttribute('aria-pressed');"), sessionId);
     assert.equal(brushSelected, 'true', 'Brush should become active after selecting it.');
+    const maskBounds = await cdp.evaluate(expression("const rect = doc.querySelector('button[title=\"Brush Tool (Draw inpaint mask)\"]').closest('[role=region]').querySelector('canvas.absolute').getBoundingClientRect(); return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };"), sessionId);
+    await cdp.call('Input.dispatchMouseEvent', { type: 'mousePressed', x: maskBounds.x, y: maskBounds.y, button: 'left', clickCount: 1 }, sessionId);
+    await cdp.call('Input.dispatchMouseEvent', { type: 'mouseReleased', x: maskBounds.x, y: maskBounds.y, button: 'left', clickCount: 1 }, sessionId);
+    const maskDrawn = await cdp.evaluate(expression("return Boolean(doc.querySelector('button[title=\"Clear Mask\"]'));"), sessionId);
+    assert.equal(maskDrawn, true, 'Drawing on the mask canvas should reveal Clear Mask.');
+    await cdp.evaluate(expression("doc.querySelector('button[title=\"Clear Mask\"]').click(); return true;"), sessionId);
+    const maskCleared = await cdp.evaluate(expression("return !doc.querySelector('button[title=\"Clear Mask\"]');"), sessionId);
+    assert.equal(maskCleared, true, 'Clear Mask should remove the drawn mask.');
     await cdp.evaluate(expression("doc.querySelector('button[title=\"Eraser Tool\"]').click(); return true;"), sessionId);
     const modes = await cdp.evaluate(expression("return ['Brush Tool (Draw inpaint mask)', 'Eraser Tool'].map(title => doc.querySelector(`button[title=\"${title}\"]`).getAttribute('aria-pressed'));"), sessionId);
     assert.deepEqual(modes, ['false', 'true'], 'Eraser should replace Brush mode.');
     await cdp.evaluate(expression("doc.querySelector('button[title^=\"Khoanh vùng đối tượng\"]').click(); return true;"), sessionId);
     const boxGuard = await cdp.evaluate(expression("const region = doc.querySelector('button[title^=\"Khoanh vùng đối tượng\"]').closest('[role=region]'); return Boolean(region.querySelector('button[title^=\"Khoanh vùng đối tượng\"]').getAttribute('aria-pressed') === 'true' && region.querySelector('input[aria-label=\"Mô tả đối tượng\"]') && region.querySelector('button:disabled')?.textContent.includes('Chỉnh bằng Runware'));"), sessionId);
     assert.equal(boxGuard, true, 'Box edit must require a selected region and text before submission.');
+    const boxBounds = await cdp.evaluate(expression("const rect = doc.querySelector('div.absolute.inset-0.cursor-crosshair.touch-none').getBoundingClientRect(); return { left: rect.left, top: rect.top, width: rect.width, height: rect.height };"), sessionId);
+    const start = { x: boxBounds.left + boxBounds.width * 0.2, y: boxBounds.top + boxBounds.height * 0.2 };
+    const end = { x: boxBounds.left + boxBounds.width * 0.7, y: boxBounds.top + boxBounds.height * 0.7 };
+    await cdp.call('Input.dispatchMouseEvent', { type: 'mousePressed', ...start, button: 'left', clickCount: 1 }, sessionId);
+    await cdp.call('Input.dispatchMouseEvent', { type: 'mouseMoved', ...end, button: 'left', buttons: 1 }, sessionId);
+    await cdp.call('Input.dispatchMouseEvent', { type: 'mouseReleased', ...end, button: 'left', clickCount: 1 }, sessionId);
+    const boxDrawn = await cdp.evaluate(expression("return Boolean(doc.querySelector('div.border-violet-400'));"), sessionId);
+    assert.equal(boxDrawn, true, 'Dragging on the image should create a visible edit box.');
+    for (const [label, value] of [['Mô tả đối tượng', 'chiếc áo'], ['Yêu cầu chỉnh sửa', 'đổi sang màu xanh']]) {
+      await cdp.evaluate(expression(`doc.querySelector('input[aria-label=${JSON.stringify(label)}]').focus(); return true;`), sessionId);
+      await cdp.call('Input.insertText', { text: value }, sessionId);
+    }
+    const boxReady = await cdp.evaluate(expression("const button = [...doc.querySelectorAll('button')].find(item => item.textContent.includes('Chỉnh bằng Runware')); return Boolean(button && !button.disabled);"), sessionId);
+    assert.equal(boxReady, true, 'A valid box and both text fields should enable submission.');
+    // Render and dismiss a staged preview without contacting a provider.
+    await cdp.evaluate(expression(`doc.defaultView.postMessage({ command: 'plan.preview_ready', planId: 'e2e-preview', previewUrl: ${JSON.stringify(imageUrl)}, originalUrl: ${JSON.stringify(imageUrl)}, operationLabel: 'E2E preview' }, '*'); return true;`), sessionId);
+    let previewVisible = false;
+    for (let attempt = 0; attempt < 20; attempt++) {
+      previewVisible = await cdp.evaluate(expression("return Boolean(doc.querySelector('input[aria-label=\"Thanh trượt so sánh trước sau\"]') && [...doc.querySelectorAll('button')].some(button => button.textContent.includes('Áp dụng vào Canvas')));"), sessionId);
+      if (previewVisible) break;
+      await delay(100);
+    }
+    assert.equal(previewVisible, true, 'Preview should show compare controls and require explicit apply.');
+    await cdp.evaluate(expression("doc.querySelector('button[title=\"Chuyển đổi ảnh gốc / kết quả\"]').click(); return true;"), sessionId);
+    const toggleVisible = await cdp.evaluate(expression("return Boolean(doc.querySelector('img[alt=\"Bản xem trước\"]') && !doc.querySelector('input[aria-label=\"Thanh trượt so sánh trước sau\"]'));"), sessionId);
+    assert.equal(toggleVisible, true, 'Preview toggle mode should replace the slider.');
+    await cdp.evaluate(expression("[...doc.querySelectorAll('button')].find(button => button.textContent.includes('Hủy bỏ')).click(); return true;"), sessionId);
+    const canvasRestored = await cdp.evaluate(expression("return Boolean(doc.querySelector('button[title=\"Brush Tool (Draw inpaint mask)\"]'));"), sessionId);
+    assert.equal(canvasRestored, true, 'Discarding preview should restore the Canvas.');
     const copilotTitle = tabs.find(([label]) => label === 'Copilot')[1];
     const copilotClicked = await cdp.evaluate(expression(`const button = [...doc.querySelectorAll('button')].find(item => item.title === ${JSON.stringify(copilotTitle)}); if (!button) return false; button.click(); return true;`), sessionId);
     assert.equal(copilotClicked, true, 'Copilot tab should accept a click.');
@@ -163,7 +200,7 @@ async function main() {
     assert.equal(agentVisible, true, 'Copilot tab should show the agent composer.');
     const emptySendDisabled = await cdp.evaluate(expression("return Boolean(doc.querySelector('section[aria-label=\"Pixel Pilot image editing agent\"] button[aria-label=\"Gửi yêu cầu\"]:disabled'));"), sessionId);
     assert.equal(emptySendDisabled, true, 'Empty Copilot request must not be sent.');
-    console.log('Studio UI E2E passed: React navigation, image loading, mask modes, and box validation.');
+    console.log('Studio UI E2E passed: navigation, mask draw/clear, box selection, and preview discard.');
   } finally {
     cdp?.socket.close();
     child.kill();

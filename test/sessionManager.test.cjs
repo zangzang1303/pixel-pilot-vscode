@@ -159,3 +159,17 @@ test('first v2 write backs up a valid legacy session store byte for byte', () =>
     fs.rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test('older extension refuses a future session schema without moving or overwriting it', () => {
+  const directory = tempStore();
+  try {
+    const storePath = path.join(directory, '.pixelpilot_sessions.json');
+    const future = JSON.stringify({ schemaVersion: 3, activeSessionId: null, sessions: [] });
+    fs.writeFileSync(storePath, future, 'utf8');
+    assert.throws(() => new SessionManager(directory), /newer than this Pixel Pilot version supports/);
+    assert.equal(fs.readFileSync(storePath, 'utf8'), future);
+    assert.deepEqual(fs.readdirSync(directory), ['.pixelpilot_sessions.json']);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
