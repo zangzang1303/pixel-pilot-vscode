@@ -395,3 +395,4 @@ Working-tree checks after T01?T07 slices and FLUX preview apply/discard wiring:
 
 - Copilot's Enter shortcut now ignores keyboard events while an IME composition is active, including the legacy key code 229 used by some input methods. The Electron UI E2E keeps a Vietnamese draft after a composing Enter and verifies it remains ready to send.
 - The same UI E2E creates two sessions through the visible Copilot button, then switches back through the session picker and waits for a `sessionUpdated` ACK from the real Host. Local `npm.cmd run test:e2e:ui` passed. This covers new/switch session controls, not rename/delete, cancellation, export, live provider errors, or a full reload of session UI state.
+- The session picker is now rendered below the `sm` breakpoint so users can switch sessions in a narrow Copilot panel. The desktop UI smoke passed after this CSS change; a dedicated narrow-width visual acceptance run is still outstanding.
