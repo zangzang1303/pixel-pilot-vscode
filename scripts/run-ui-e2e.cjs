@@ -200,7 +200,40 @@ async function main() {
     assert.equal(agentVisible, true, 'Copilot tab should show the agent composer.');
     const emptySendDisabled = await cdp.evaluate(expression("return Boolean(doc.querySelector('section[aria-label=\"Pixel Pilot image editing agent\"] button[aria-label=\"Gửi yêu cầu\"]:disabled'));"), sessionId);
     assert.equal(emptySendDisabled, true, 'Empty Copilot request must not be sent.');
-    console.log('Studio UI E2E passed: navigation, mask draw/clear, box selection, and preview discard.');
+    const imeGuard = await cdp.evaluate(expression("const textarea = doc.querySelector('section[aria-label=\"Pixel Pilot image editing agent\"] textarea'); const setValue = Object.getOwnPropertyDescriptor(doc.defaultView.HTMLTextAreaElement.prototype, 'value').set; setValue.call(textarea, 'đổi nền'); textarea.dispatchEvent(new Event('input', { bubbles: true })); const send = doc.querySelector('button[aria-label=\"Gửi yêu cầu\"]'); if (send.disabled) return false; textarea.dispatchEvent(new doc.defaultView.KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true, cancelable: true })); return textarea.value === 'đổi nền' && !send.disabled;"), sessionId);
+    assert.equal(imeGuard, true, 'IME composition Enter must leave the Copilot draft ready to send.');
+    await delay(100);
+    const composingDidNotSend = await cdp.evaluate(expression("const section = doc.querySelector('section[aria-label=\"Pixel Pilot image editing agent\"]'); return section.querySelector('textarea').value === 'đổi nền' && !section.querySelector('button[aria-label=\"Gửi yêu cầu\"]').disabled;"), sessionId);
+    assert.equal(composingDidNotSend, true, 'IME composition must not clear the draft or start a Copilot run.');
+    await cdp.evaluate(expression("const textarea = doc.querySelector('section[aria-label=\"Pixel Pilot image editing agent\"] textarea'); Object.getOwnPropertyDescriptor(doc.defaultView.HTMLTextAreaElement.prototype, 'value').set.call(textarea, ''); textarea.dispatchEvent(new Event('input', { bubbles: true })); return true;"), sessionId);
+    const sessionSelect = "section[aria-label=\"Pixel Pilot image editing agent\"] select";
+    const initialSessions = await cdp.evaluate(expression(`return [...doc.querySelectorAll('${sessionSelect} option')].map(option => option.value).filter(Boolean);`), sessionId);
+    await cdp.evaluate(expression("doc.querySelector('button[title=\"Tạo phiên mới\"]').click(); return true;"), sessionId);
+    let firstSession;
+    for (let attempt = 0; attempt < 40; attempt++) {
+      firstSession = await cdp.evaluate(expression(`const select = doc.querySelector('${sessionSelect}'); return select?.options.length > ${initialSessions.length} ? select.value : '';`), sessionId);
+      if (firstSession && !initialSessions.includes(firstSession)) break;
+      await delay(100);
+    }
+    assert.ok(firstSession && !initialSessions.includes(firstSession), 'New Session must reach the Host and update the picker.');
+    await cdp.evaluate(expression("doc.querySelector('button[title=\"Tạo phiên mới\"]').click(); return true;"), sessionId);
+    let secondSession;
+    for (let attempt = 0; attempt < 40; attempt++) {
+      secondSession = await cdp.evaluate(expression(`const select = doc.querySelector('${sessionSelect}'); return select?.options.length > ${initialSessions.length + 1} ? select.value : '';`), sessionId);
+      if (secondSession && secondSession !== firstSession) break;
+      await delay(100);
+    }
+    assert.ok(secondSession && secondSession !== firstSession, 'Second session must become active.');
+    await cdp.evaluate(expression("doc.defaultView.__e2eSessionAcks = []; doc.defaultView.addEventListener('message', event => { if (event.data?.type === 'sessionUpdated') doc.defaultView.__e2eSessionAcks.push(event.data.session?.sessionId); }); return true;"), sessionId);
+    await cdp.evaluate(expression(`const select = doc.querySelector('${sessionSelect}'); Object.getOwnPropertyDescriptor(doc.defaultView.HTMLSelectElement.prototype, 'value').set.call(select, ${JSON.stringify(firstSession)}); select.dispatchEvent(new Event('change', { bubbles: true })); return true;`), sessionId);
+    let switchAcknowledged = false;
+    for (let attempt = 0; attempt < 40; attempt++) {
+      switchAcknowledged = await cdp.evaluate(expression(`return doc.defaultView.__e2eSessionAcks.includes(${JSON.stringify(firstSession)}) && doc.querySelector('${sessionSelect}')?.value === ${JSON.stringify(firstSession)};`), sessionId);
+      if (switchAcknowledged) break;
+      await delay(100);
+    }
+    assert.equal(switchAcknowledged, true, 'Host must acknowledge the session switch and update the picker.');
+    console.log('Studio UI E2E passed: mask, box, preview discard, IME guard, and Host session switching.');
   } finally {
     cdp?.socket.close();
     child.kill();
