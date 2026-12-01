@@ -257,18 +257,7 @@ export class StudioPanel {
       }
 
       case 'exportImage': {
-        const { dataUrl } = message;
-        if (!dataUrl) break;
-        const saveUri = await vscode.window.showSaveDialog({
-          defaultUri: vscode.Uri.file(`pixel_pilot_export_${Date.now()}.png`),
-          filters: { 'Images': ['png', 'jpg', 'webp'] }
-        });
-        if (saveUri) {
-          const base64Data = dataUrl.replace(/^data:image\/\w+;base64,/, '');
-          const buffer = Buffer.from(base64Data, 'base64');
-          await vscode.workspace.fs.writeFile(saveUri, buffer);
-          vscode.window.showInformationMessage(`💾 Đã lưu ảnh: ${path.basename(saveUri.fsPath)}`);
-        }
+        await this._copilot.handleStudioMessage(message);
         break;
       }
 

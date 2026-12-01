@@ -22,6 +22,11 @@ test('Studio routes both image-action message names through the shared Copilot h
     'Studio Generate must use the shared host request lifecycle.');
   assert.doesNotMatch(generateBlock, /executeCanvasGeneration|finishCanvasGeneration/,
     'Studio must not retain a second Generate pipeline.');
+  const exportBlock = source.slice(source.indexOf("case 'exportImage':"), source.indexOf("case 'applyAction':"));
+  assert.match(exportBlock, /await this\._copilot\.handleStudioMessage\(message\)/,
+    'Studio export must use the Host preset and format validation path.');
+  assert.doesNotMatch(exportBlock, /showSaveDialog|writeFile|Buffer\.from/,
+    'Studio must not retain a second raw-image export path.');
 
   const provider = fs.readFileSync(path.join(__dirname, '..', 'src', 'providers', 'PixelPilotViewProvider.ts'), 'utf8');
   const legacyUpscale = provider.slice(provider.indexOf("case 'upscale': {"), provider.indexOf("case 'applyAction': {"));
