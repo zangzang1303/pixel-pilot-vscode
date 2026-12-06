@@ -6,6 +6,7 @@ import { SessionManager } from '../services/session/SessionManager';
 import { SessionCommitService } from '../services/session/SessionCommitService';
 import { CanvasActionCommitService, CanvasActionTarget } from '../services/session/CanvasActionCommitService';
 import { PreviewService, PendingPreview } from '../services/session/PreviewService';
+import { CanvasPreviewPayload, CanvasPreviewApplied, stageCanvasImagePreview } from '../services/session/CanvasPreviewStageService';
 import { GenerationCommitService, GenerationTarget } from '../services/session/GenerationCommitService';
 import { CanvasGenerationExecutor } from '../services/copilot/CanvasGenerationExecutor';
 import { ContextBuilder } from '../services/copilot/ContextBuilder';
@@ -82,7 +83,8 @@ export class PixelPilotViewProvider implements vscode.WebviewViewProvider {
   private readonly telemetry = new SafeTelemetry();
   private webviewBridge = new WebviewBridge();
   private readonly canvasActionRuns = new CanvasActionRunService();
-  private readonly previews = new PreviewService<{ target: CanvasActionTarget; action: string; output: Buffer; fileName: string; options: Record<string, unknown> }, { dataUrl: string; savedPath: string; sessionId: string; nodeId: string; metrics: { model: string; latencyMs: number; costUsd?: number; costStatus: 'actual' | 'estimated' | 'unknown' } }>();
+  private readonly previews = new PreviewService<CanvasPreviewPayload, CanvasPreviewApplied>();
+  private readonly appliedSnippetPreviews = new Set<string>();
   private runwareAdapter: RunwareAdapter;
   private secretManager: SecretManager;
   private readonly confirmationBroker = new ConfirmationBroker();
@@ -606,9 +608,11 @@ export class PixelPilotViewProvider implements vscode.WebviewViewProvider {
           if (begin.state === 'awaiting_apply' && begin.previewId) {
             const pending = this.previews.get(begin.previewId);
             if (pending && pending.expiresAt > Date.now()) {
+              const previewPng = await sharp(pending.payload.preview || pending.payload.output).png().toBuffer();
+              const model = typeof pending.payload.options.model === 'string' ? pending.payload.options.model : pending.payload.action;
               this.postToWebview({ command: 'previewReady', requestId: clientRequestId,
-                previewUrl: `data:image/png;base64,${pending.payload.output.toString('base64')}`,
-                originalUrl: dataUrl, operationLabel: 'FLUX.3 Klein box edit', planId: begin.previewId });
+                previewUrl: `data:image/png;base64,${previewPng.toString('base64')}`,
+                originalUrl: dataUrl, operationLabel: model, planId: begin.previewId });
               break;
             }
           }
@@ -618,10 +622,18 @@ export class PixelPilotViewProvider implements vscode.WebviewViewProvider {
         }
         runStarted = true;
         const actionSignal = this.canvasActionRuns.signal(actionRequestId);
-        const saveAction = (
+        const stageAction = async (
           target: CanvasActionTarget, action: string, output: Buffer, fileName: string,
           options?: Record<string, unknown>, preview?: Buffer
-        ) => this.saveCanvasAction(target, action, output, fileName, options, preview, actionSignal);
+        ) => {
+          const previewId = `preview-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+          const session = this.sessionManager.getSession(target.sessionId);
+          const event = await stageCanvasImagePreview(this.previews, {
+            previewId, target, action, output, preview, fileName, options: options || {},
+            sourceRevision: session?.currentNodeId || '', originalUrl: dataUrl, signal: actionSignal
+          });
+          postActionEvent(event);
+        };
 
         try {
           const target = this.captureCanvasAction({ sessionId: message.sessionId, parentId: message.nodeId });
@@ -758,20 +770,9 @@ export class PixelPilotViewProvider implements vscode.WebviewViewProvider {
             if (actionSignal?.aborted) throw new Error('Operation cancelled.');
             if (!outBuf) outBuf = await imageProc.removeBackground(buffer);
 
-            const savedResult = await saveAction(target, action, outBuf, `pixel_pilot_cutout_${Date.now()}.png`, {
+            await stageAction(target, action, outBuf, `pixel_pilot_cutout_${Date.now()}.png`, {
               ...options, latencyMs: Date.now() - actionStartedAt, ...provenance
             });
-            const modeLabel = provenance.mode === 'basic' ? 'xử lý cơ bản' :
-              provenance.provider === 'runware' ? 'Runware' : provenance.provider === 'comfyui' ? 'ComfyUI' : 'nguồn chưa xác định';
-            postActionEvent({
-              command: 'actionComplete',
-              dataUrl: savedResult.dataUrl,
-              sessionId: savedResult.sessionId,
-              nodeId: savedResult.nodeId,
-              savedPath: savedResult.relativePath,
-              message: `Tách nền hoàn tất bằng ${modeLabel}.`
-            });
-            vscode.window.showInformationMessage(`✨ Tách nền bằng ${modeLabel}: ${savedResult.relativePath}`);
           } else if (action === 'upscale') {
             const factor: 2 | 4 = options?.factor === 4 ? 4 : 2;
             let outBuf: Buffer | undefined;
@@ -820,28 +821,10 @@ export class PixelPilotViewProvider implements vscode.WebviewViewProvider {
             }
             if (actionSignal?.aborted) throw new Error('Operation cancelled.');
             if (!outBuf) outBuf = await imageProc.upscale(buffer, factor);
-            const { forceLocal: _forceLocal, insertSnippet: _insertSnippet, ...upscaleOptions } = options || {};
-            const savedResult = await saveAction(target, action, outBuf, `pixel_pilot_upscale_${factor}x_${Date.now()}.png`, {
+            const { forceLocal: _forceLocal, ...upscaleOptions } = options || {};
+            await stageAction(target, action, outBuf, `pixel_pilot_upscale_${factor}x_${Date.now()}.png`, {
               ...upscaleOptions, factor, latencyMs: Date.now() - actionStartedAt, ...provenance
             });
-            const modeLabel = provenance.mode === 'basic' ? 'Sharp (Lanczos3 + sharpen)' :
-              provenance.provider === 'runware' ? 'Runware' : provenance.provider === 'comfyui' ? 'ComfyUI' : 'nguồn chưa xác định';
-            postActionEvent({
-              command: 'actionComplete',
-              dataUrl: savedResult.dataUrl,
-              sessionId: savedResult.sessionId,
-              nodeId: savedResult.nodeId,
-              savedPath: savedResult.relativePath,
-              message: `Phóng to ${factor}x hoàn tất bằng ${modeLabel}.`
-            });
-            if (options?.insertSnippet && this.isCanvasTargetCurrent({ sessionId: target.sessionId, parentId: savedResult.nodeId })) {
-              try {
-                await FileSystemUtils.autoInsertImageSnippet(savedResult.relativePath, `Upscaled ${factor}x Image`);
-              } catch (snippetError: any) {
-                vscode.window.showWarningMessage(`Ảnh đã lưu, nhưng không thể chèn snippet: ${snippetError?.message || snippetError}`);
-              }
-            }
-            vscode.window.showInformationMessage(`✨ Phóng to ${factor}x bằng ${modeLabel}: ${savedResult.relativePath}`);
           } else if (action === 'enhance') {
             const type = options?.type || 'clarity';
             let adapterResult: AIResult | undefined;
@@ -861,100 +844,37 @@ export class PixelPilotViewProvider implements vscode.WebviewViewProvider {
             if (actionSignal?.aborted) throw new Error('Operation cancelled.');
             const resolved = await resolveAdapterImageResult(adapterResult, () => imageProc.enhance(buffer, type),
               `Sharp local enhance (${type})`);
-            const savedResult = await saveAction(target, action, resolved.buffer, `pixel_pilot_enhanced_${Date.now()}.png`,
+            await stageAction(target, action, resolved.buffer, `pixel_pilot_enhanced_${Date.now()}.png`,
               { ...options, latencyMs: Date.now() - actionStartedAt, ...resolved.provenance });
-            const modeLabel = resolved.provenance.provider === 'runware' ? 'Runware' :
-              resolved.provenance.mode === 'basic' ? 'Sharp cơ bản' : 'nguồn chưa xác định';
-            postActionEvent({
-              command: 'actionComplete',
-              dataUrl: savedResult.dataUrl,
-              sessionId: savedResult.sessionId,
-              nodeId: savedResult.nodeId,
-              savedPath: savedResult.relativePath,
-              message: `Làm nét ảnh bằng ${modeLabel}.`
-            });
-            vscode.window.showInformationMessage(`✨ Làm nét ảnh bằng ${modeLabel}: ${savedResult.relativePath}`);
           } else if (action === 'mask') {
             const maskResult = await new ComfyUIAdapter().extractMask(dataUrl, actionSignal);
             if (actionSignal?.aborted) throw new Error('Operation cancelled.');
             const resolved = await resolveAdapterImageResult(maskResult, () => imageProc.extractMask(buffer), 'Local binary mask (corner-color heuristic)');
-            const savedResult = await saveAction(target, action, resolved.buffer, `pixel_pilot_mask_${Date.now()}.png`,
+            await stageAction(target, action, resolved.buffer, `pixel_pilot_mask_${Date.now()}.png`,
               { ...options, latencyMs: Date.now() - actionStartedAt, ...resolved.provenance });
-            const modeLabel = resolved.provenance.mode === 'model' ? 'model ComfyUI' :
-              resolved.provenance.mode === 'basic' ? 'xử lý cơ bản' : 'nguồn chưa xác định';
-            postActionEvent({
-              command: 'actionComplete',
-              dataUrl: savedResult.dataUrl,
-              sessionId: savedResult.sessionId,
-              nodeId: savedResult.nodeId,
-              savedPath: savedResult.relativePath,
-              message: `Trích xuất mask bằng ${modeLabel}.`
-            });
-            vscode.window.showInformationMessage(`✨ Trích xuất mask bằng ${modeLabel}: ${savedResult.relativePath}`);
           } else if (action === 'canny' || action === 'edgeDetection') {
             const cannyResult = await new ComfyUIAdapter().detectEdges(dataUrl, 'canny', actionSignal);
             if (actionSignal?.aborted) throw new Error('Operation cancelled.');
             const resolved = await resolveAdapterImageResult(cannyResult, () => imageProc.detectEdges(buffer, 'canny'), 'Local Sobel edge detector');
-            const savedResult = await saveAction(target, action, resolved.buffer, `pixel_pilot_canny_${Date.now()}.png`,
+            await stageAction(target, action, resolved.buffer, `pixel_pilot_canny_${Date.now()}.png`,
               { ...options, latencyMs: Date.now() - actionStartedAt, ...resolved.provenance });
-            const modeLabel = resolved.provenance.mode === 'model' ? 'ComfyUI Canny' :
-              resolved.provenance.mode === 'basic' ? 'Sobel cơ bản' : 'nguồn chưa xác định';
-            postActionEvent({
-              command: 'actionComplete',
-              dataUrl: savedResult.dataUrl,
-              sessionId: savedResult.sessionId,
-              nodeId: savedResult.nodeId,
-              savedPath: savedResult.relativePath,
-              message: `Dò biên bằng ${modeLabel}.`
-            });
-            vscode.window.showInformationMessage(`✨ Dò biên bằng ${modeLabel}: ${savedResult.relativePath}`);
           } else if (action === 'lineart' || action === 'lineExtraction') {
             const outBuf = await imageProc.detectEdges(buffer, 'lineart');
-            const savedResult = await saveAction(target, action, outBuf, `pixel_pilot_lineart_${Date.now()}.png`,
+            await stageAction(target, action, outBuf, `pixel_pilot_lineart_${Date.now()}.png`,
               { ...options, latencyMs: Date.now() - actionStartedAt, provider: 'sharp', mode: 'basic', model: 'Local Sobel line art' });
-            postActionEvent({
-              command: 'actionComplete',
-              dataUrl: savedResult.dataUrl,
-              sessionId: savedResult.sessionId,
-              nodeId: savedResult.nodeId,
-              savedPath: savedResult.relativePath
-            });
-            vscode.window.showInformationMessage(`✨ Trích xuất Lineart thành công: ${savedResult.relativePath}`);
           } else if (action === 'depth') {
             const depthResult = await new ComfyUIAdapter().detectEdges(dataUrl, 'depth', actionSignal);
             if (actionSignal?.aborted) throw new Error('Operation cancelled.');
             const resolved = await resolveAdapterImageResult(depthResult, () => imageProc.detectEdges(buffer, 'depth'), 'Local luminance-based depth approximation');
-            const savedResult = await saveAction(target, action, resolved.buffer, `pixel_pilot_depth_${Date.now()}.png`,
+            await stageAction(target, action, resolved.buffer, `pixel_pilot_depth_${Date.now()}.png`,
               { ...options, latencyMs: Date.now() - actionStartedAt, ...resolved.provenance });
-            const modeLabel = resolved.provenance.mode === 'model' ? 'Depth Anything V2' :
-              resolved.provenance.mode === 'basic' ? 'ước lượng độ sáng cơ bản' : 'nguồn chưa xác định';
-            postActionEvent({
-              command: 'actionComplete',
-              dataUrl: savedResult.dataUrl,
-              sessionId: savedResult.sessionId,
-              nodeId: savedResult.nodeId,
-              savedPath: savedResult.relativePath,
-              message: `Tạo ảnh độ sâu bằng ${modeLabel}.`
-            });
-            vscode.window.showInformationMessage(`✨ Tạo ảnh độ sâu bằng ${modeLabel}: ${savedResult.relativePath}`);
           } else if (action === 'extend') {
             const direction = options?.direction || 'all';
             const extendResult = await new ComfyUIAdapter().extendCanvas(dataUrl, direction, undefined, actionSignal);
             if (actionSignal?.aborted) throw new Error('Operation cancelled.');
             const resolved = await resolveAdapterImageResult(extendResult, () => imageProc.extendCanvas(buffer, direction), 'Local canvas expansion (solid border)');
-            const savedResult = await saveAction(target, action, resolved.buffer, `pixel_pilot_extended_${Date.now()}.png`,
+            await stageAction(target, action, resolved.buffer, `pixel_pilot_extended_${Date.now()}.png`,
               { ...options, latencyMs: Date.now() - actionStartedAt, ...resolved.provenance });
-            const modeLabel = resolved.provenance.mode === 'model' ? 'model ComfyUI' :
-              resolved.provenance.mode === 'basic' ? 'viền màu cơ bản' : 'nguồn chưa xác định';
-            postActionEvent({
-              command: 'actionComplete',
-              dataUrl: savedResult.dataUrl,
-              sessionId: savedResult.sessionId,
-              nodeId: savedResult.nodeId,
-              savedPath: savedResult.relativePath,
-              message: `Mở rộng khung bằng ${modeLabel}.`
-            });
-            vscode.window.showInformationMessage(`✨ Mở rộng khung bằng ${modeLabel}: ${savedResult.relativePath}`);
           } else if (action === 'caption') {
             const captionResult = await new ComfyUIAdapter().generateCaption(dataUrl);
             const captionText = captionResult.textResult || await imageProc.generateCaption(buffer);
@@ -972,52 +892,23 @@ export class PixelPilotViewProvider implements vscode.WebviewViewProvider {
             const subject = options?.subject || 'hair';
             const color = options?.color || 'cyan';
             const outBuf = await imageProc.recolor(buffer, subject, color);
-            const savedResult = await saveAction(target, action, outBuf, `pixel_pilot_recolor_${Date.now()}.png`, {
+            await stageAction(target, action, outBuf, `pixel_pilot_recolor_${Date.now()}.png`, {
               ...options, latencyMs: Date.now() - actionStartedAt, provider: 'local-hybrid', mode: 'model',
               model: 'Python ONNX selective mask + ComfyUI foreground + Sharp recolor', costUsd: 0, costStatus: 'estimated'
             });
-            postActionEvent({
-              command: 'actionComplete',
-              dataUrl: savedResult.dataUrl,
-              sessionId: savedResult.sessionId,
-              nodeId: savedResult.nodeId,
-              savedPath: savedResult.relativePath,
-              message: 'Đổi màu chọn lọc bằng ONNX, ComfyUI và Sharp.'
-            });
-            vscode.window.showInformationMessage(`✨ Đổi màu ${subject} (${color}) thành công: ${savedResult.relativePath}`);
           } else if (action === 'styleTransfer') {
             const style = options?.style || 'anime';
             const styleResult = await new ComfyUIAdapter().styleTransfer(dataUrl, style, undefined, actionSignal);
             if (actionSignal?.aborted) throw new Error('Operation cancelled.');
             const resolved = await resolveAdapterImageResult(styleResult, () => imageProc.styleTransfer(buffer, style), `Local style filter (${style})`);
-            const savedResult = await saveAction(target, action, resolved.buffer, `pixel_pilot_style_${style}_${Date.now()}.png`,
+            await stageAction(target, action, resolved.buffer, `pixel_pilot_style_${style}_${Date.now()}.png`,
               { ...options, latencyMs: Date.now() - actionStartedAt, ...resolved.provenance });
-            const modeLabel = resolved.provenance.mode === 'model' ? 'model ComfyUI' :
-              resolved.provenance.mode === 'basic' ? 'bộ lọc cục bộ' : 'nguồn chưa xác định';
-            postActionEvent({
-              command: 'actionComplete',
-              dataUrl: savedResult.dataUrl,
-              sessionId: savedResult.sessionId,
-              nodeId: savedResult.nodeId,
-              savedPath: savedResult.relativePath,
-              message: `Chuyển phong cách bằng ${modeLabel}.`
-            });
-            vscode.window.showInformationMessage(`✨ Chuyển phong cách ${style} bằng ${modeLabel}: ${savedResult.relativePath}`);
           } else if (action === 'vectorize') {
             const { svgString, previewBuffer } = await imageProc.vectorize(buffer);
-            const savedResult = await saveAction(target, action, Buffer.from(svgString, 'utf-8'), `pixel_pilot_vector_${Date.now()}.svg`, {
+            await stageAction(target, action, Buffer.from(svgString, 'utf-8'), `pixel_pilot_vector_${Date.now()}.svg`, {
               ...options, latencyMs: Date.now() - actionStartedAt, provider: 'sharp', mode: 'basic',
               model: 'Local 48x64 color-quantized SVG tracer (Sharp)', costUsd: 0, costStatus: 'estimated'
             }, previewBuffer);
-            postActionEvent({
-              command: 'actionComplete',
-              dataUrl: savedResult.dataUrl,
-              sessionId: savedResult.sessionId,
-              nodeId: savedResult.nodeId,
-              savedPath: savedResult.relativePath,
-              message: 'SVG đã tạo bằng phương pháp lượng tử hóa ảnh cục bộ.'
-            });
-            vscode.window.showInformationMessage(`✨ SVG lượng tử hóa ảnh cục bộ: ${savedResult.relativePath}`);
           } else if (action === 'inpaint') {
             let maskBuffer: Buffer | undefined;
             if (options?.maskDataUrl) {
@@ -1029,19 +920,8 @@ export class PixelPilotViewProvider implements vscode.WebviewViewProvider {
               : undefined;
             if (actionSignal?.aborted) throw new Error('Operation cancelled.');
             const resolved = await resolveAdapterImageResult(inpaintResult, () => imageProc.inpaint(buffer, maskBuffer), 'Local Content-Aware Inpainting');
-            const savedResult = await saveAction(target, action, resolved.buffer, `pixel_pilot_inpaint_${Date.now()}.png`,
+            await stageAction(target, action, resolved.buffer, `pixel_pilot_inpaint_${Date.now()}.png`,
               { ...options, latencyMs: Date.now() - actionStartedAt, ...resolved.provenance });
-            const modeLabel = resolved.provenance.mode === 'model' ? 'model ComfyUI' :
-              resolved.provenance.mode === 'basic' ? 'điền vùng cơ bản' : 'nguồn chưa xác định';
-            postActionEvent({
-              command: 'actionComplete',
-              dataUrl: savedResult.dataUrl,
-              sessionId: savedResult.sessionId,
-              nodeId: savedResult.nodeId,
-              savedPath: savedResult.relativePath,
-              message: `Inpaint hoàn tất bằng ${modeLabel}.`
-            });
-            vscode.window.showInformationMessage(`✨ Inpaint bằng ${modeLabel}: ${savedResult.relativePath}`);
           } else if (action === 'imageToCode') {
             const codeGen = CodeGenService.getInstance();
             const framework = ['react-tailwind', 'html-tailwind', 'html-css', 'vue-tailwind'].includes(options?.framework)
@@ -1220,7 +1100,7 @@ export class PixelPilotViewProvider implements vscode.WebviewViewProvider {
             () => this.sessionManager.getSession(pending.sessionId)?.currentNodeId || '',
             async (preview) => {
               const { target, action, output, fileName, options } = preview.payload;
-              const saved = await this.saveCanvasAction(target, action, output, fileName, options);
+              const saved = await this.saveCanvasAction(target, action, output, fileName, options, preview.payload.preview);
               return {
                 dataUrl: saved.dataUrl, savedPath: saved.relativePath, sessionId: saved.sessionId, nodeId: saved.nodeId,
                 metrics: {
@@ -1231,8 +1111,21 @@ export class PixelPilotViewProvider implements vscode.WebviewViewProvider {
                 }
               };
             });
-          if (outcome.status === 'applied') this.postToWebview({ command: 'actionComplete', ...outcome.value,
-            message: 'Đã áp dụng kết quả FLUX.3 Klein vào lịch sử.' });
+          if (outcome.status === 'applied') {
+            this.postToWebview({ command: 'actionComplete', ...outcome.value,
+              message: `Đã áp dụng ${pending.payload.action} vào lịch sử.` });
+            if (pending.payload.action === 'upscale' && pending.payload.options.insertSnippet === true &&
+                !this.appliedSnippetPreviews.has(previewId) &&
+                this.isCanvasTargetCurrent({ sessionId: outcome.value.sessionId, parentId: outcome.value.nodeId })) {
+              this.appliedSnippetPreviews.add(previewId);
+              try {
+                await FileSystemUtils.autoInsertImageSnippet(outcome.value.savedPath, 'Upscaled Image');
+              } catch (snippetError: any) {
+                this.appliedSnippetPreviews.delete(previewId);
+                vscode.window.showWarningMessage(`Ảnh đã lưu, nhưng không thể chèn snippet: ${snippetError?.message || snippetError}`);
+              }
+            }
+          }
           else if (outcome.status === 'stale') this.postToWebview({ command: 'actionError', message: 'Ảnh nguồn đã thay đổi. Hãy tạo preview mới trước khi áp dụng.' });
           else this.postToWebview({ command: 'actionError', message: 'Preview đã hết hạn hoặc không còn khả dụng.' });
         } catch (error: any) {
@@ -1889,7 +1782,7 @@ export class PixelPilotViewProvider implements vscode.WebviewViewProvider {
         await this.runCopilotOperation(sessionId, image, chosen.intent.operation, chosen.intent, text, message.requestId, nodeId);
         return;
       }
-      // "xoá cái đèn", "đổi chiếc ghế sang màu vàng": Gemini finds the object and Copilot proposes
+      // "xoá cái đèn", "đổi chiếc ghế sang màu vàng", "di chuyển cái ghế sang trái": Gemini finds the object and Copilot proposes
       // FLUX.3 Klein regions on the Canvas. Nothing is sent to Runware until the user runs it there.
       const parsedObjectEdit = sequentialSteps.length === 1 ? parseObjectEditIntent(text) : null;
       // Existing local tools win (hair/clothes recolor is free and offline); only the mask-based
@@ -1916,9 +1809,9 @@ export class PixelPilotViewProvider implements vscode.WebviewViewProvider {
           id: `r${index + 1}`, description: region.label, mode: objectEdit.mode, sourceBox: region.box
         }));
         this.postToWebview({ command: 'fluxProposal', regions, instruction, query: objectEdit.object, latencyMs: detection.latencyMs });
-        const action = objectEdit.mode === 'remove' ? 'Xoá' : 'Sửa';
+        const action = objectEdit.mode === 'remove' ? 'Xoá' : objectEdit.mode === 'move' ? 'Di chuyển' : 'Sửa';
         reply(`Đã khoanh **${regions.length} vùng** cho “${objectEdit.object}” (${regions.map(region => region.description).join(', ')}) trong ${(detection.latencyMs / 1000).toFixed(1)}s. `
-          + `Mình đã mở Canvas ở chế độ **${action}**. Hãy kiểm tra khung rồi bấm **Chỉnh bằng Runware** (FLUX.3 Klein, khoảng 10 giây, khoảng $0.004 với ảnh 1024px). `
+          + `Mình đã mở Canvas ở chế độ **${action}**. ${objectEdit.mode === 'move' ? 'Hãy kéo khung đích đến vị trí mới, ' : 'Hãy kiểm tra khung rồi '}bấm **Chỉnh bằng Runware** (FLUX.3 Klein, khoảng 10 giây, khoảng $0.004 với ảnh 1024px). `
           + 'Ảnh chưa được gửi lên Runware cho tới khi bạn bấm.');
         return;
       }

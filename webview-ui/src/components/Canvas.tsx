@@ -114,7 +114,7 @@ export const Canvas: React.FC<CanvasProps> = ({
     setBoxMode(true);
     setRegions(fluxProposal.regions.slice(0, 5));
     setBoxInstruction(fluxProposal.instruction);
-    setDrawTarget({ index: 0, which: 'source' });
+    setDrawTarget({ index: 0, which: fluxProposal.regions[0]?.mode === 'move' ? 'target' : 'source' });
     const seconds = fluxProposal.latencyMs !== undefined ? ` trong ${(fluxProposal.latencyMs / 1000).toFixed(1)}s` : '';
     setDetectStatus(`Copilot đã khoanh ${fluxProposal.regions.length} vùng cho "${fluxProposal.query}"${seconds}. Kiểm tra khung rồi chạy.`);
     onFluxProposalLoaded?.();

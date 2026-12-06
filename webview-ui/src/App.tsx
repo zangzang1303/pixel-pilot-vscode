@@ -80,6 +80,10 @@ export const App: React.FC = () => {
   // Prompt state
   const [prompt, setPrompt] = useState<string>('');
   const [negativePrompt, setNegativePrompt] = useState<string>('');
+  const [promptHistory, setPromptHistory] = useState<string[]>(() => {
+    const saved = vscode.getState()?.promptHistory;
+    return Array.isArray(saved) ? saved.filter((item: unknown): item is string => typeof item === 'string').slice(0, 10) : [];
+  });
 
   // Generation settings
   const [settings, setSettings] = useState<GenerationSettings>({
@@ -476,6 +480,11 @@ export const App: React.FC = () => {
   const handleGenerate = () => {
     if (!prompt.trim() || isGenerating || activeGenerationRequestRef.current) return;
 
+    const submittedPrompt = prompt.trim();
+    const nextHistory = [submittedPrompt, ...promptHistory.filter(item => item !== submittedPrompt)].slice(0, 10);
+    setPromptHistory(nextHistory);
+    vscode.setState({ ...vscode.getState(), promptHistory: nextHistory });
+
     const chosenModel = models.find((m) => m.key === selectedModel) || selectedModel;
     const requestId = `generate-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
     activeGenerationRequestRef.current = requestId;
@@ -718,6 +727,7 @@ export const App: React.FC = () => {
           <PromptInput
             prompt={prompt}
             setPrompt={setPrompt}
+            promptHistory={promptHistory}
             negativePrompt={negativePrompt}
             setNegativePrompt={setNegativePrompt}
             onGenerate={handleGenerate}

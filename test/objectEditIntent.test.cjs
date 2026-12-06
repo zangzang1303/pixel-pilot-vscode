@@ -14,6 +14,12 @@ test('object removal and edit requests are recognised in Vietnamese and English'
   assert.deepEqual(parseObjectEditIntent('Đổi  màu cái ghế thành xanh navy'),
     { mode: 'edit', object: 'cái ghế', instruction: 'Đổi màu cái ghế thành xanh navy' });
   assert.equal(parseObjectEditIntent('turn the jacket into denim').object, 'the jacket');
+  assert.deepEqual(parseObjectEditIntent('make the armchair yellow'),
+    { mode: 'edit', object: 'the armchair', instruction: 'make the armchair yellow' });
+  assert.deepEqual(parseObjectEditIntent('di chuyển chiếc ghế sang bên trái'),
+    { mode: 'move', object: 'chiếc ghế', instruction: 'di chuyển chiếc ghế sang bên trái' });
+  assert.deepEqual(parseObjectEditIntent('move the chair to the right'),
+    { mode: 'move', object: 'the chair', instruction: 'move the chair to the right' });
 });
 
 test('background, whole-image and non-edit requests keep their existing tools', () => {

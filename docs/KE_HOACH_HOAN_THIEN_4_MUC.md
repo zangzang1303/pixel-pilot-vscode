@@ -117,9 +117,9 @@ Nếu thiếu thời gian, cắt theo thứ tự: G5 → D4 preview → D6 → C
 |---|---|---|
 | K1, K2 | Xong | Gemini chuyển sang `gemini-flash-lite-latest`, tự lùi sang model khác khi gặp 404/503. `runware:100@1` chạy được với credit trial |
 | G1–G4, G6 | Xong | Chọn engine Local/Cloud, giữ seed, thẻ kết quả gần nhất, "Chỉnh sửa ảnh này →" |
-| G5 Lịch sử prompt | **Hoãn** | Ưu tiên thấp hơn FLUX/Copilot |
+| G5 Lịch sử prompt | Xong sau bàn giao | Webview giữ 10 prompt gần nhất trong state phiên, kèm style; bấm để dùng lại |
 | E1, E2, E4, E5 | Xong | Tab Chỉnh sửa gọn theo nhóm; FLUX nhiều vùng 3 chế độ, **live 8 case + prompt xoá đã sửa**; lỗi thân thiện có nút hành động |
-| E3 Thống nhất preview | **Hoãn** (rủi ro đụng nhiều công cụ) | Nhóm FLUX/Inpaint theo vùng đã dùng preview trước/sau |
+| E3 Thống nhất preview | Xong sau bàn giao | Các công cụ tạo ảnh của tab Chỉnh sửa stage kết quả trong `PreviewService`, mở `CompareView`, rồi mới lưu file và node DAG khi bấm Áp dụng; SVG dùng PNG để so sánh |
 | E6 Bộ 10 ảnh | **Một phần** | `benchmark/flux-klein/` có 8 case chấm bằng mắt. Bộ `scripts/quality-eval.cjs` cần người chấm 60 cặp ảnh, chưa làm |
 | D1–D6 | Xong | Tab Dev Tools mới: nén có so sánh dung lượng, icon Web/Android/iOS (+ thẻ head), OCR mở editor, Image→Code 4 framework, batch thư mục. Test `test/devTools.test.cjs` |
 | C1 | Xong | Header chat có badge Gemini / Agent cơ bản kèm tooltip hướng dẫn thêm key |
@@ -127,6 +127,7 @@ Nếu thiếu thời gian, cắt theo thứ tự: G5 → D4 preview → D6 → C
 | C3 | Xong | Chip gợi ý theo trạng thái (có/không có ảnh); chip mẫu chỉ điền vào ô nhập |
 | C4 | Giữ như cũ | Đã có ToolRunCard / ConfirmationDialog |
 | C5 | Một phần | Bộ golden 120 câu giữ nguyên; thêm test bảo đảm mọi câu `forbidTools` không thành thao tác chỉnh ảnh |
+| Parser chat | Xong sau bàn giao | Hiểu `make the armchair yellow` và câu di chuyển Việt/Anh; chế độ di chuyển mở khung đích để người dùng tự kéo trước khi gọi Runware |
 | Đóng gói | Xong | `npm run test:e2e:vsix` PASS, và giờ chạy thêm Studio UI E2E trên bản đã cài. VSIX SHA-256 `F589FBA4A992AEFD80EB12FC5D461E3ECC9D636E8FFB2F795DDE6EA89ADCC430` |
 
 Chi phí Runware cả đợt (key nhóm): **$0.071**. Gemini: free tier.

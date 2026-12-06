@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { Sparkles, SlidersHorizontal, Trash2, Wand2 } from 'lucide-react';
+import { History, SlidersHorizontal, Trash2, Wand2 } from 'lucide-react';
 
 interface PromptInputProps {
   prompt: string;
   setPrompt: (value: string) => void;
+  promptHistory: string[];
   negativePrompt: string;
   setNegativePrompt: (value: string) => void;
   onGenerate: () => void;
@@ -21,6 +22,7 @@ const PRESETS = [
 export const PromptInput: React.FC<PromptInputProps> = ({
   prompt,
   setPrompt,
+  promptHistory,
   negativePrompt,
   setNegativePrompt,
   onGenerate,
@@ -60,6 +62,21 @@ export const PromptInput: React.FC<PromptInputProps> = ({
           </button>
         ))}
       </div>
+
+      {promptHistory.length > 0 && (
+        <div className="flex items-center gap-2 text-xs text-slate-400 min-w-0">
+          <span className="flex items-center gap-1 shrink-0"><History className="w-3.5 h-3.5" /> Gần đây:</span>
+          <div className="flex gap-1.5 overflow-x-auto min-w-0" aria-label="Lịch sử prompt">
+            {promptHistory.map((item, index) => {
+              const style = PRESETS.find(preset => item.includes(preset.suffix));
+              return <button key={`${item}-${index}`} type="button" onClick={() => setPrompt(item)}
+                title={item} className="max-w-48 shrink-0 truncate rounded-full border border-slate-700 bg-slate-800 px-2 py-1 text-slate-300 hover:text-white">
+                {style ? `${style.label} · ` : ''}{item}
+              </button>;
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Main Prompt Textarea */}
       <div className="relative">

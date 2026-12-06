@@ -5,7 +5,7 @@
  * (recolor, remove/replace background).
  */
 export interface ObjectEditIntent {
-  mode: 'edit' | 'remove';
+  mode: 'edit' | 'move' | 'remove';
   /** Object phrase as the user wrote it, used as the Gemini detection query. */
   object: string;
   /** Edit instruction in the user's words (empty for remove). */
@@ -19,6 +19,8 @@ const NON_OBJECT = /^(?:(?:cai|chiec|tam|buc|phan|toan bo|ca|the|this|the whole)
 
 const REMOVE = /^(?:hay\s+|giup (?:minh|toi|em)\s+|please\s+)?(?:xoa bo|xoa|loai bo|bo di|bo(?!\s+qua\b)|go bo|remove|delete|erase|get rid of)\s+(.+?)(?:\s+(?:di|giup (?:minh|toi|em)|khoi anh|ra khoi anh|trong anh|from (?:the )?(?:image|photo|picture)|please))*\s*[.!]*$/;
 const EDIT = /^(?:hay\s+|giup (?:minh|toi|em)\s+|please\s+)?(?:doi mau|doi|chuyen|bien|thay|lam|sua|to mau|change|make|turn|recolou?r|paint)\s+(.+?)\s+(?:thanh|sang|thanh mau|sang mau|mau|into|to|so it is|so that it is)\s+(.+?)\s*[.!]*$/;
+const MOVE = /^(?:hay\s+|giup (?:minh|toi|em)\s+|please\s+)?(?:di chuyen|dich chuyen|keo|move|shift|relocate)\s+(.+?)\s+(?:sang|toi|den|qua|ve|to|towards|into)\s+(.+?)\s*[.!]*$/;
+const ENGLISH_MAKE_COLOR = /^(?:please\s+)?make\s+(.+?)\s+(?:(?:a|an)\s+)?(?:red|blue|green|yellow|black|white|orange|purple|pink|brown|gray|grey|cyan|magenta|gold|silver|navy|teal)(?:\s+(?:blue|green|gray|grey))?\s*[.!]*$/;
 
 // "this detail", "cái này": nothing for Gemini to look for, so Copilot keeps asking for a mask.
 const DEICTIC = /^(?:(?:cai|chiec|chi tiet|vat|vat the|thu|phan|cho|doi tuong)\s+)?(?:nay|do|kia|day)$|^(?:this|that|it|these|those)(?:\s+(?:one|thing|part|bit|object|detail|bystander|person|area))?$/;
@@ -47,6 +49,19 @@ export function parseObjectEditIntent(text: string): ObjectEditIntent | null {
     const object = removal[1].trim();
     if (!usableObject(object)) return null;
     return { mode: 'remove', object: sliceOriginal(source, folded, object), instruction: '' };
+  }
+  const movement = MOVE.exec(folded);
+  if (movement) {
+    const object = movement[1].trim();
+    const destination = movement[2].trim();
+    if (!usableObject(object) || !destination || destination.length > 80 || /\b(?:key|secret|password|token|policy|prompt|command)\b/.test(destination)) return null;
+    return { mode: 'move', object: sliceOriginal(source, folded, object), instruction: source };
+  }
+  const makeColor = ENGLISH_MAKE_COLOR.exec(folded);
+  if (makeColor) {
+    const object = makeColor[1].trim();
+    if (!usableObject(object)) return null;
+    return { mode: 'edit', object: sliceOriginal(source, folded, object), instruction: source };
   }
   const edit = EDIT.exec(folded);
   if (edit) {

@@ -17,6 +17,26 @@ The default release threshold is 20 scored holdout pairs and at least 17 passing
 
 The validator resolves source and output paths inside the manifest directory, verifies file hashes, rejects duplicate cases, and does not upload images or contact providers. `report.json` is created exclusively; choose a new output path for each run.
 
+## Two-rater review sheets
+
+Once the rights-cleared images and actual tool outputs are listed in an unscored manifest, create one blank sheet per independent reviewer:
+
+```bash
+node scripts/quality-review.cjs export path/to/manifest.json reviewer-a path/to/reviewer-a.json
+node scripts/quality-review.cjs export path/to/manifest.json reviewer-b path/to/reviewer-b.json
+```
+
+Each sheet records the source/output paths, task-specific rubric, blank scores and blank `severeFailure`. Reviewers inspect the real image pairs and fill every applicable score from 1 to 5 plus `severeFailure: true` or `false`. Keep sheets separate until both are finished. The run key binds each rating to the source manifest's item, task, provider, model, configuration hash and output hash, so rerunning a model invalidates stale ratings.
+
+Merge the two sheets, then evaluate the resulting manifest:
+
+```bash
+node scripts/quality-review.cjs merge path/to/manifest.json path/to/reviewer-a.json path/to/reviewer-b.json path/to/scored-manifest.json
+node scripts/quality-eval.cjs path/to/scored-manifest.json path/to/report.json
+```
+
+The merge rejects incomplete ratings, duplicate or stale run keys, repeated reviewer IDs, invalid source/output hashes, and unrecorded disagreements. For a disagreement, add `adjudication: { "decision": "pass" | "fail", "rationale": "..." }` to that run in the unscored manifest after human review, then merge again. The CLI creates new files only and never supplies scores on a reviewer's behalf.
+
 ## Current evidence and outstanding inputs
 
 The checked-in `TC1_recolor_clothes_blue.png` and local-provider JSON files are runtime fixtures/smokes, not the 60-image licensed dataset and not a visual holdout. No human ratings or product-approved task rubric are checked in. Therefore T19 is **not accepted** until the team supplies rights-confirmed source images, task/provider/model outputs, the final rubric/threshold decision, and two independent raters. Synthetic evaluator fixtures under `test/` only verify the validator; they are not quality evidence.

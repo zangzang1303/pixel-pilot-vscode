@@ -270,6 +270,14 @@ async function main() {
     await delay(400);
     const proposalStable = await cdp.evaluate(expression("const input = doc.querySelector('input[aria-label=\"Mô tả đối tượng\"]'); return Boolean(input && input.value === 'brass floor lamp');"), sessionId);
     assert.equal(proposalStable, true, 'The proposed regions must stay on the Canvas after it re-renders.');
+    await cdp.evaluate(expression("doc.defaultView.postMessage({ command: 'fluxProposal', query: 'chiếc ghế', instruction: 'move the chair to the right', regions: [{ id: 'r1', description: 'chair', mode: 'move', sourceBox: [200, 200, 600, 600], targetBox: null }] }, '*'); return true;"), sessionId);
+    let moveNeedsDestination = false;
+    for (let attempt = 0; attempt < 20; attempt++) {
+      moveNeedsDestination = await cdp.evaluate(expression("const select = doc.querySelector('select[aria-label=\"Chế độ vùng r1\"]'); const destination = doc.querySelector('button[title=\"Vị trí mới — kéo khung đích\"]'); const run = [...doc.querySelectorAll('button')].find(button => button.textContent.includes('Chỉnh bằng Runware')); return Boolean(select?.value === 'move' && destination?.getAttribute('aria-pressed') === 'true' && run?.disabled);"), sessionId);
+      if (moveNeedsDestination) break;
+      await delay(100);
+    }
+    assert.equal(moveNeedsDestination, true, 'A move proposal must select the destination box and wait for the user to draw it.');
     await shot('studio-copilot-proposal');
     await cdp.evaluate(expression(`const button = [...doc.querySelectorAll('button')].find(item => item.title === ${JSON.stringify(copilotTitle)}); button.click(); return true;`), sessionId);
     await delay(150);

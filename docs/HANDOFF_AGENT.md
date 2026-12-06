@@ -76,12 +76,21 @@ npm run test:e2e:vsix                 # đóng gói, cài profile cô lập, Ext
 
 ## Việc còn lại (theo thứ tự đề xuất)
 
-1. **E6:** bộ chấm chất lượng. `scripts/quality-eval.cjs` cần dataset có người chấm (tối thiểu 60 cặp ảnh); hiện chưa có.
-2. **E3:** đưa mọi công cụ tạo ảnh qua `CompareView` (xem trước/sau). Đang hoãn vì đụng nhiều nhánh trong `PixelPilotViewProvider`.
-3. **G5:** lịch sử 10 prompt gần nhất.
-4. Mở rộng parser cho câu tiếng Anh không có từ nối, ví dụ "make the armchair yellow".
-5. Chế độ `move` từ chat (cần cách chọn vị trí đích).
-6. Tùy chọn: thử Modal ($30 credit/tháng) để tự host model mã nguồn mở. Chưa cần, vì key Runware vẫn đủ dùng.
+1. **E6:** bộ chấm chất lượng. `scripts/quality-eval.cjs` cần dataset có quyền sử dụng rõ ràng và hai người chấm độc lập (tối thiểu 60 cặp ảnh); hiện chưa có. Không tự tạo điểm giả.
+2. Tùy chọn: thử Modal ($30 credit/tháng) để tự host model mã nguồn mở. Chưa cần, vì key Runware vẫn đủ dùng.
+
+### Cập nhật sau bàn giao
+
+- Các thay đổi trong lần tiếp tục này nằm trên nhánh `main` (nhánh đang checkout khi nhận việc).
+- **E3:** các công cụ tạo ảnh trong tab Chỉnh sửa đã stage kết quả, hiển thị `CompareView` với model, thời gian và chi phí, rồi mới lưu khi bấm Áp dụng. Hủy bỏ không tạo node DAG hay file xuất. SVG giữ bản xuất vector, dùng PNG cho phần so sánh.
+- **G5:** lưu 10 prompt gần nhất trong state của webview; chọn lại prompt bằng một cú bấm. Style đã áp dụng nằm trong prompt và được hiển thị ở lịch sử.
+- **Copilot:** parser nhận câu `make the armchair yellow` và câu di chuyển Việt/Anh. Sau khi Gemini khoanh đối tượng, Canvas chọn khung đích để người dùng kéo vị trí trước khi gọi FLUX.3 Klein.
+- Kiểm tra: `npm run build`, `npm run lint`, `node scripts/run-tests.cjs` (223/223) đều PASS. UI E2E chưa chạy được trong môi trường này vì bản VS Code Electron cài sẵn bị chặn bởi ACL trong sandbox và runner không tải được bản dự phòng (`EACCES`).
+
+### Tiếp tục E6 và kiểm chứng E3
+
+- E3 có thêm `CanvasPreviewStageService` và test cho ảnh PNG/SVG, hủy, áp dụng một lần; luồng stage không ghi file. UI E2E trên VS Code thật vẫn cần môi trường cho phép Electron chạy. Máy hiện có `Code.exe`, nhưng Electron bị chặn bởi ACL của thư mục cài đặt khi chạy trong sandbox; runner sau đó thử tải bản khác và gặp `EACCES`.
+- `scripts/quality-review.cjs` tạo hai phiếu chấm độc lập từ manifest và ghép điểm thật sau khi chấm. Hướng dẫn ở `evals/release/README.md`. E6 vẫn chưa thể công bố đạt khi chưa có ảnh có quyền sử dụng rõ ràng, đầu ra thực tế và hai người chấm.
 
 ## Bẫy thường gặp
 

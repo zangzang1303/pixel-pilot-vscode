@@ -97,7 +97,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
               <img
                 src={previewUrl}
                 alt="Bản xem trước"
-                className="max-h-[70vh] max-w-full object-contain pointer-events-none"
+                className="h-full w-full object-fill pointer-events-none"
               />
             </div>
 
