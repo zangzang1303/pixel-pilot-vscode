@@ -397,3 +397,14 @@ Working-tree checks after T01?T07 slices and FLUX preview apply/discard wiring:
 - The same UI E2E creates two sessions through the visible Copilot button, then switches back through the session picker and waits for a `sessionUpdated` ACK from the real Host. Local `npm.cmd run test:e2e:ui` passed. This covers new/switch session controls, not rename/delete, cancellation, export, live provider errors, or a full reload of session UI state.
 - The session picker is now rendered below the `sm` breakpoint so users can switch sessions in a narrow Copilot panel. The desktop UI smoke passed after this CSS change; a dedicated narrow-width visual acceptance run is still outstanding.
 - Studio's Save Image message now forwards to the Host export path used by the sidebar. That path offers PNG/WebP and resize presets, validates the output extension, writes through a temporary file, and reports success or error to the webview. The duplicate raw-byte Save Dialog branch was removed. `npm.cmd run check` passed 196/196; interactive format/dimension/dialog and overwrite acceptance are still open under T16/T20.
+
+### Ứng viên VSIX 06/12/2026 (FLUX.3 Klein live, chọn vùng Gemini, Dev Tools)
+
+| Lệnh | Kết quả |
+|---|---|
+| `node scripts/run-tests.cjs` | PASS 218/218 |
+| `npm run lint` | PASS |
+| `node --experimental-websocket scripts/run-ui-e2e.cjs` | PASS: mask, FLUX nhiều vùng, ô tìm vùng Gemini, chip Copilot, nạp đề xuất Copilot lên Canvas, preview/discard, IME, chuyển session |
+| `npm run test:e2e:vsix` | PASS: đóng gói, cài profile cô lập, Sharp/recolor smoke, Extension Host E2E, **Studio UI E2E trên bản đã cài** |
+| VSIX | `dist/pixel-pilot-vscode-1.1.0.vsix`, SHA-256 `F589FBA4A992AEFD80EB12FC5D461E3ECC9D636E8FFB2F795DDE6EA89ADCC430` (hash đổi nếu đóng gói lại) |
+

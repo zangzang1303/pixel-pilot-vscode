@@ -88,6 +88,8 @@ export interface AIResult {
   textResult?: string;
   metrics: NodeMetrics;
   error?: string;
+  /** Seed actually used by a generator, so the user can reproduce the image. */
+  seed?: number;
 }
 
 export interface ParsedIntent {

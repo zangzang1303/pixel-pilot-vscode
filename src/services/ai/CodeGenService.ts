@@ -7,6 +7,7 @@ import { WorkspaceFSService } from '../storage/WorkspaceFSService';
 import { PolicyService } from '../security/PolicyService';
 import { validateImageBuffer } from '../../utils/imageData';
 import { fetchWithTimeout } from '../../utils/fetchWithTimeout';
+import { geminiText, postGemini } from './geminiConfig';
 
 export class CodeGenService implements ICodeGenService {
   private static instance: CodeGenService;
@@ -90,7 +91,6 @@ Output ONLY the clean source code inside a single markdown code block (\`\`\`tsx
   }
 
   private async callGeminiVision(apiKey: string, base64: string, mime: string, prompt: string): Promise<string> {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`;
     const payload = {
       contents: [{
         parts: [
@@ -100,18 +100,8 @@ Output ONLY the clean source code inside a single markdown code block (\`\`\`tsx
       }]
     };
 
-    const res = await fetchWithTimeout(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    });
-
-    if (!res.ok) {
-      throw new Error(`Gemini API Error: ${res.statusText}`);
-    }
-
-    const json = await res.json() as any;
-    return json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    const { json } = await postGemini(apiKey, payload, { label: 'Gemini image-to-code', timeoutMs: 120_000 });
+    return geminiText(json);
   }
 
   private async callOpenAIVision(apiKey: string, base64: string, mime: string, prompt: string): Promise<string> {

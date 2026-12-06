@@ -38,6 +38,7 @@ import { OCRService } from '../services/ai/OCRService';
 import { FileSystemUtils } from '../utils/fileSystem';
 import { encodeImageExport } from '../utils/ImageExportService';
 import { ComfyUIAdapter } from '../services/ai/ComfyUIAdapter';
+import { buildRegionInpaintPrompt } from '../services/ai/RunwareAdapter';
 import { backgroundRemovalProvenance } from '../services/ai/BackgroundRemovalProvenance';
 import { resolveAdapterImageResult } from '../services/ai/AdapterImageResult';
 import { LocalChatService } from '../services/ai/LocalChatService';
@@ -45,6 +46,13 @@ import { ImageAnalysisService } from '../services/ai/ImageAnalysisService';
 import sharp from 'sharp';
 import { decodeImageInput, imageMimeType, validateImageBuffer } from '../utils/imageData';
 import { parseRunRequest } from '../shared/protocol';
+import { FluxRegion, validateFluxBoxEditInput } from '../shared/tool-contracts';
+import { describeProviderError } from '../utils/providerErrors';
+import { compositeInsideMask, featherMask, opaqueMask, regionAlphaMask } from '../utils/regionMask';
+import { detectRegions, looksEnglish, toEnglishInstruction } from '../services/ai/RegionDetector';
+import { parseObjectEditIntent } from '../services/copilot/ObjectEditIntent';
+import { buildIconSet, ICON_PLATFORMS, IconPlatform } from '../utils/iconPresets';
+import { compressionSummary } from '../utils/compressionSummary';
 
 const VALID_UI_ACTIONS = new Set([
   'removeBackground', 'upscale', 'enhance', 'mask', 'canny', 'edgeDetection',
@@ -114,7 +122,7 @@ export class PixelPilotViewProvider implements vscode.WebviewViewProvider {
     this.configManager = new EnterpriseConfigManager(workspaceRoot);
     this.runwareAdapter = new RunwareAdapter('', () => this.secretManager.getApiKey());
     this.invokeApi = new InvokeApiService();
-    this.generationExecutor = new CanvasGenerationExecutor(this.invokeApi);
+    this.generationExecutor = new CanvasGenerationExecutor(this.invokeApi, undefined, () => this.runwareAdapter);
 
     // Warm the adapter, but never rely on this asynchronous preload alone.
     // A command can arrive before SecretStorage/.env has finished resolving.
@@ -192,6 +200,39 @@ export class PixelPilotViewProvider implements vscode.WebviewViewProvider {
 
   public async requireCanvasCloudConsent(provider: string, purpose: string): Promise<void> {
     await this.policy.requireCloudConsent(provider, purpose);
+  }
+
+  /** Gemini key when Gemini is the configured vision LLM and cloud calls are allowed; otherwise ''. */
+  private async geminiKeyForCloud(): Promise<string> {
+    if (vscode.workspace.getConfiguration('pixelPilot').get<boolean>('offlineMode', false) === true) return '';
+    if (await this.secretManager.getLlmProvider() !== 'gemini') return '';
+    return (await this.secretManager.getLLMKey()).trim();
+  }
+
+  /**
+   * Klein and the inpaint prompt are English. Vietnamese instructions and region descriptions are
+   * translated by Gemini (text only) when it is available; any failure or a declined consent keeps
+   * the original wording, so translation never blocks an edit.
+   */
+  private async englishFluxRequest<T extends { instruction: string; regions: FluxRegion[] }>(request: T, signal?: AbortSignal): Promise<T> {
+    const needs = !looksEnglish(request.instruction) || request.regions.some(region => !looksEnglish(region.description));
+    if (!needs) return request;
+    const apiKey = await this.geminiKeyForCloud();
+    if (!apiKey) return request;
+    try {
+      await this.policy.requireCloudConsent('Gemini', 'Dịch yêu cầu chỉnh sửa sang tiếng Anh (chỉ gửi chữ)');
+    } catch {
+      return request;
+    }
+    const [instruction, ...descriptions] = await Promise.all([
+      toEnglishInstruction(apiKey, request.instruction, { signal }),
+      ...request.regions.map(region => toEnglishInstruction(apiKey, region.description, { signal, kind: 'object' }))
+    ]);
+    return {
+      ...request,
+      instruction: instruction.instruction,
+      regions: request.regions.map((region, i) => ({ ...region, description: descriptions[i].instruction.slice(0, 200) || region.description }))
+    };
   }
 
   public recordCanvasCaption(target: CanvasActionTarget, caption: string, metrics?: NodeMetrics): void {
@@ -400,12 +441,21 @@ export class PixelPilotViewProvider implements vscode.WebviewViewProvider {
       case 'getApiKeyStatus': {
         const apiKey = await this.secretManager.getApiKey();
         const masked = await this.secretManager.getMaskedApiKey();
+        const llmProvider = await this.secretManager.getLlmProvider();
+        const hasLlmKey = llmProvider === 'ollama' || Boolean((await this.secretManager.getLLMKey()).trim());
         this.postToWebview({
           command: 'apiKeyStatus',
           type: 'apiKeyStatus',
           hasApiKey: !!apiKey,
-          apiKeyMasked: masked
+          apiKeyMasked: masked,
+          llmProvider,
+          hasLlmKey: llmProvider !== 'local' && hasLlmKey
         });
+        break;
+      }
+
+      case 'batchProcessFolder': {
+        await vscode.commands.executeCommand('pixelPilot.batchProcessFolder');
         break;
       }
 
@@ -454,6 +504,7 @@ export class PixelPilotViewProvider implements vscode.WebviewViewProvider {
           const signal = this.canvasActionRuns.signal(requestId);
           this.postToWebview({ command: 'generationStarted', requestId: clientRequestId });
           await this.requireCanvasWorkspaceTrust();
+          if (options?.engine === 'cloud') await this.requireCanvasCloudConsent('Runware', 'Sinh ảnh từ prompt (FLUX.1 schnell)');
           if (signal?.aborted) throw new Error('Generation cancelled.');
           const generated = await this.executeCanvasGeneration(prompt, model, options, (status, percentage) => {
             if (!signal?.aborted) this.postToWebview({ command: 'generationProgress', requestId: clientRequestId, status, percentage });
@@ -465,7 +516,11 @@ export class PixelPilotViewProvider implements vscode.WebviewViewProvider {
           this.postToWebview({
             command: 'generationComplete',
             requestId: clientRequestId,
-            ...completed
+            ...completed,
+            model: generated.result.metrics.model,
+            latencyMs: generated.result.metrics.latencyMs,
+            costUsd: generated.result.metrics.costUsd,
+            seed: generated.result.seed ?? (typeof options?.seed === 'number' ? options.seed : undefined)
           });
 
           vscode.window.showInformationMessage(`✨ Sinh ảnh thành công: ${completed.savedPath || 'Pixel Pilot history'}`);
@@ -475,8 +530,10 @@ export class PixelPilotViewProvider implements vscode.WebviewViewProvider {
             this.postToWebview({ command: 'generationCancelled', requestId: clientRequestId });
           } else {
             this.canvasActionRuns.finish(requestId, 'failed');
-            this.postToWebview({ command: 'generationError', requestId: clientRequestId, message: err.message });
-            vscode.window.showErrorMessage(`Lỗi sinh ảnh: ${err.message}`);
+            const friendly = describeProviderError(err);
+            this.postToWebview({ command: 'generationError', requestId: clientRequestId, message: friendly.message,
+              errorCode: friendly.code, errorAction: friendly.action, errorActionLabel: friendly.actionLabel, detail: friendly.detail });
+            if (friendly.code === 'unknown') vscode.window.showErrorMessage(`Lỗi sinh ảnh: ${friendly.message}`);
           }
         }
         break;
@@ -576,20 +633,72 @@ export class PixelPilotViewProvider implements vscode.WebviewViewProvider {
           const buffer = decodedInput.buffer;
           const imageProc = ImageProcessor.getInstance();
 
-          if (action === 'fluxBoxEdit') {
-            const box = options?.box;
-            const description = options?.description;
-            const instruction = options?.instruction;
-            if (!Array.isArray(box) || typeof description !== 'string' || typeof instruction !== 'string') {
-              throw new Error('Thiếu vùng chọn hoặc mô tả chỉnh sửa FLUX.3 Klein.');
+          if (action === 'fluxBoxEdit' && options?.engine === 'inpaint') {
+            // Fallback when FLUX.3 Klein is unavailable: boxes -> mask -> inpaint.
+            // Runware FLUX.1 when a key is configured and cloud is allowed; otherwise ComfyUI, then Sharp.
+            const request = await this.englishFluxRequest(validateFluxBoxEditInput({ imageId: 'canvas', ...(options || {}) }), actionSignal);
+            if (request.regions.some(region => region.mode === 'move')) {
+              throw new Error('Inpaint không di chuyển được đối tượng; chế độ Di chuyển cần FLUX.3 Klein. Hãy đổi vùng đó sang Sửa hoặc Xoá.');
             }
-            await this.policy.requireCloudConsent('Runware', 'FLUX.3 Klein bounding box edit');
-            const result = await this.runwareAdapter.editBoundingBox(dataUrl, box, description, instruction, actionSignal);
+            const meta = await sharp(buffer).metadata();
+            if (!meta.width || !meta.height) throw new Error('Không đọc được kích thước ảnh.');
+            const hardMask = await regionAlphaMask(meta.width, meta.height, request.regions.map(region => region.sourceBox));
+            // Soft edge: the model blends at the seam and the composite fades back to the original.
+            const alphaMask = await featherMask(hardMask, Math.max(4, Math.round(Math.min(meta.width, meta.height) * 0.03)));
+            const prompt = buildRegionInpaintPrompt(request.regions, request.instruction);
+            const offline = vscode.workspace.getConfiguration('pixelPilot').get<boolean>('offlineMode', false) === true;
+            const hasRunwareKey = Boolean((await this.secretManager.getApiKey()).trim());
+            let output: Buffer | undefined;
+            let provenance: { provider: string; mode: string; model: string; costUsd?: number; costStatus?: string; latencyMs?: number } | undefined;
+            if (hasRunwareKey && !offline) {
+              await this.policy.requireCloudConsent('Runware', `Inpaint theo ${request.regions.length} vùng (FLUX.1)`);
+              const maskUri = `data:image/png;base64,${(await opaqueMask(alphaMask)).toString('base64')}`;
+              const cloud = await this.runwareAdapter.inpaint(dataUrl, maskUri, prompt, actionSignal);
+              if (actionSignal?.aborted) throw new Error('Provider request cancelled.');
+              if (cloud.success && cloud.outputImageUri) {
+                const raw = /^https?:\/\//i.test(cloud.outputImageUri)
+                  ? Buffer.from(await (await fetch(cloud.outputImageUri, { signal: actionSignal })).arrayBuffer())
+                  : decodeImageInput(cloud.outputImageUri).buffer;
+                output = await compositeInsideMask(buffer, raw, alphaMask);
+                provenance = { provider: 'runware', mode: 'model', model: 'runware:100@1 (FLUX.1 schnell inpaint)',
+                  costUsd: cloud.metrics.costUsd, costStatus: cloud.metrics.costStatus, latencyMs: cloud.metrics.latencyMs };
+              } else {
+                const friendly = describeProviderError(cloud.error || '');
+                if (friendly.code === 'missing_or_invalid_key' || friendly.code === 'runware_insufficient_credits') throw new Error(cloud.error);
+              }
+            }
+            if (!output) {
+              const maskUri = `data:image/png;base64,${alphaMask.toString('base64')}`;
+              const comfy = await new ComfyUIAdapter().inpaint(dataUrl, maskUri, prompt, actionSignal);
+              if (actionSignal?.aborted) throw new Error('Operation cancelled.');
+              const resolved = await resolveAdapterImageResult(comfy, () => imageProc.inpaint(buffer, alphaMask), 'Local Content-Aware Inpainting');
+              output = await compositeInsideMask(buffer, resolved.buffer, alphaMask);
+              provenance = { ...resolved.provenance, latencyMs: Date.now() - actionStartedAt };
+            }
+            const editOptions = { regions: request.regions, instruction: request.instruction, engine: 'inpaint', prompt, ...provenance };
+            const previewId = `preview-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+            const session = this.sessionManager.getSession(target.sessionId);
+            const preview = this.previews.stage({
+              previewId, sessionId: target.sessionId, parentNodeId: target.parentId,
+              sourceRevision: session?.currentNodeId || '',
+              payload: { target, action, output, fileName: `pixel_pilot_region_inpaint_${Date.now()}.png`, options: editOptions }
+            });
+            const modeLabel = provenance?.provider === 'runware' ? 'Runware FLUX.1' : provenance?.mode === 'model' ? 'ComfyUI' : 'điền vùng cơ bản (Sharp)';
+            const costLabel = provenance?.costUsd === undefined ? '' : ` · $${provenance.costUsd.toFixed(4)}`;
+            postActionEvent({ command: 'previewReady', previewUrl: `data:image/png;base64,${output.toString('base64')}`,
+              originalUrl: dataUrl, planId: preview.previewId,
+              operationLabel: `Inpaint theo vùng · ${modeLabel} · ${((provenance?.latencyMs || 0) / 1000).toFixed(1)}s${costLabel}` });
+          } else if (action === 'fluxBoxEdit') {
+            // Accepts { regions, instruction } or the legacy { box, description, instruction }.
+            const request = await this.englishFluxRequest(validateFluxBoxEditInput({ imageId: 'canvas', ...(options || {}) }), actionSignal);
+            await this.policy.requireCloudConsent('Runware', `FLUX.3 Klein region edit (${request.regions.length} vùng)`);
+            const result = await this.runwareAdapter.editRegions(dataUrl, request.regions, request.instruction, actionSignal);
             if (actionSignal?.aborted) throw new Error('Provider request cancelled.');
             if (!result.success || !result.outputImageUri) throw new Error(result.error || 'FLUX.3 Klein không trả về ảnh.');
             const output = decodeImageInput(result.outputImageUri).buffer;
             const editOptions = {
-              box, description, instruction, provider: 'runware', model: result.metrics.model,
+              regions: request.regions, instruction: request.instruction,
+              provider: 'runware', model: result.metrics.model,
               costUsd: result.metrics.costUsd, costStatus: result.metrics.costStatus,
               latencyMs: result.metrics.latencyMs
             };
@@ -600,8 +709,12 @@ export class PixelPilotViewProvider implements vscode.WebviewViewProvider {
               sourceRevision: session?.currentNodeId || '',
               payload: { target, action, output, fileName: `pixel_pilot_flux_box_${Date.now()}.png`, options: editOptions }
             });
+            const costLabel = result.metrics.costUsd === undefined ? 'chi phí: không rõ' : `$${result.metrics.costUsd.toFixed(4)}`;
             postActionEvent({ command: 'previewReady', previewUrl: `data:image/png;base64,${output.toString('base64')}`,
-              originalUrl: dataUrl, operationLabel: 'FLUX.3 Klein box edit', planId: preview.previewId });
+              originalUrl: dataUrl, planId: preview.previewId,
+              operationLabel: `FLUX.3 Klein · ${request.regions.length} vùng · ${(result.metrics.latencyMs / 1000).toFixed(1)}s · ${costLabel}`,
+              metrics: { model: result.metrics.model, latencyMs: result.metrics.latencyMs,
+                costUsd: result.metrics.costUsd, costStatus: result.metrics.costStatus } });
           } else if (action === 'removeBackground') {
             let outBuf: Buffer | undefined;
             let provenance: { provider: string; mode: string; model: string; costUsd?: number; costStatus?: string } = {
@@ -931,12 +1044,15 @@ export class PixelPilotViewProvider implements vscode.WebviewViewProvider {
             vscode.window.showInformationMessage(`✨ Inpaint bằng ${modeLabel}: ${savedResult.relativePath}`);
           } else if (action === 'imageToCode') {
             const codeGen = CodeGenService.getInstance();
+            const framework = ['react-tailwind', 'html-tailwind', 'html-css', 'vue-tailwind'].includes(options?.framework)
+              ? options.framework : 'react-tailwind';
             const codeRes = await codeGen.generateCodeFromImage({
               imageBuffer: buffer,
               imageMimeType: decodedInput.mimeType,
-              framework: options?.framework || 'react-tailwind'
+              framework
             });
-            await codeGen.openInEditor(codeRes.code, codeRes.suggestedFileName);
+            const language = framework === 'react-tailwind' ? 'typescriptreact' : framework === 'vue-tailwind' ? 'vue' : 'html';
+            await codeGen.openInEditor(codeRes.code, codeRes.suggestedFileName, language);
             postActionEvent({ command: 'actionComplete' });
             vscode.window.showInformationMessage(`✅ Đã sinh mã ${codeRes.framework} và mở trong editor!`);
           } else if (action === 'ocr') {
@@ -944,26 +1060,42 @@ export class PixelPilotViewProvider implements vscode.WebviewViewProvider {
             const ocrRes = await ocrService.extractText(buffer, decodedInput.mimeType);
             if (ocrRes.fullText) {
               await vscode.env.clipboard.writeText(ocrRes.fullText);
+              // Open the text beside the image so it can be edited or saved, not only pasted.
+              const doc = await vscode.workspace.openTextDocument({ language: 'markdown', content: ocrRes.fullText });
+              await vscode.window.showTextDocument(doc, { preview: false, viewColumn: vscode.ViewColumn.Beside });
             }
-            postActionEvent({ command: 'actionComplete' });
-            if (ocrRes.fullText) vscode.window.showInformationMessage(`📋 OCR: Đã copy ${ocrRes.fullText.length} ký tự vào Clipboard.`);
-            else vscode.window.showInformationMessage('OCR không phát hiện văn bản trong ảnh.');
+            postActionEvent({ command: 'actionComplete', message: ocrRes.fullText
+              ? `OCR: ${ocrRes.fullText.length} ký tự — đã mở trong editor và copy vào clipboard.`
+              : 'OCR không phát hiện văn bản trong ảnh.' });
           } else if (action === 'compress') {
-            const comp = await imageProc.processImage(buffer, { format: options?.format || 'webp', quality: options?.quality || 85 });
-            const savedResult = await FileSystemUtils.saveImageToWorkspace(comp, `pixel_pilot_compressed_${Date.now()}.${options?.format || 'webp'}`);
-            postActionEvent({ command: 'actionComplete', savedPath: savedResult.relativePath, sessionId: target.sessionId, nodeId: target.parentId });
-            vscode.window.showInformationMessage(`💾 Đã nén thành công (${(comp.byteLength / 1024).toFixed(1)} KB): ${savedResult.relativePath}`);
+            const format: 'webp' | 'avif' | 'jpeg' | 'png' = ['webp', 'avif', 'jpeg', 'png'].includes(options?.format) ? options.format : 'webp';
+            const quality = Number.isInteger(options?.quality) ? Math.min(100, Math.max(30, options.quality)) : 85;
+            const maxWidth = Number.isInteger(options?.maxWidth) && options.maxWidth > 0 ? options.maxWidth as number : undefined;
+            // JPEG has no alpha: flatten transparent pixels onto white instead of Sharp's default black.
+            const source = format === 'jpeg' ? await sharp(buffer).flatten({ background: '#ffffff' }).toBuffer() : buffer;
+            const comp = await imageProc.processImage(source, { format, quality, width: maxWidth });
+            const ext = format === 'jpeg' ? 'jpg' : format;
+            const savedResult = await FileSystemUtils.saveImageToWorkspace(comp, `pixel_pilot_compressed_${Date.now()}.${ext}`);
+            const summary = compressionSummary(buffer.byteLength, comp.byteLength);
+            postActionEvent({ command: 'actionComplete', savedPath: savedResult.relativePath, sessionId: target.sessionId, nodeId: target.parentId,
+              message: `Đã nén ${format.toUpperCase()} ${quality}%: ${summary} → ${savedResult.relativePath}` });
           } else if (action === 'exportIcons') {
-            const icons = await imageProc.exportIcons(buffer);
-            const bundle = await FileSystemUtils.saveIconBundle(icons, `pixel_pilot_icons_${Date.now()}`);
-            postActionEvent({ command: 'actionComplete', savedPath: bundle.relativeDirectory, sessionId: target.sessionId, nodeId: target.parentId });
-            const choice = await vscode.window.showInformationMessage(
-              `✅ Đã xuất ${bundle.files.length} icon PNG vào ${bundle.relativeDirectory}`,
-              'Mở thư mục'
-            );
-            if (choice === 'Mở thư mục') {
-              await vscode.commands.executeCommand('revealFileInOS', bundle.directory);
-            }
+            const platform: IconPlatform = ICON_PLATFORMS.includes(options?.platform) ? options.platform : 'web';
+            const appName = vscode.workspace.workspaceFolders?.[0]?.name || 'App';
+            const iconSet = await buildIconSet(buffer, platform, appName);
+            const bundle = await FileSystemUtils.saveFileBundle(iconSet.files, `pixel_pilot_icons_${platform}_${Date.now()}`);
+            postActionEvent({ command: 'actionComplete', savedPath: bundle.relativeDirectory, sessionId: target.sessionId, nodeId: target.parentId,
+              message: `Đã xuất ${bundle.files.length} file icon (${platform}) vào ${bundle.relativeDirectory}` });
+            const actions = iconSet.htmlSnippet ? ['Chèn thẻ <head>', 'Mở thư mục'] : ['Mở thư mục'];
+            void vscode.window.showInformationMessage(`✅ Đã xuất ${bundle.files.length} file icon vào ${bundle.relativeDirectory}`, ...actions)
+              .then(async choice => {
+                if (choice === 'Mở thư mục') await vscode.commands.executeCommand('revealFileInOS', bundle.directory);
+                if (choice === 'Chèn thẻ <head>' && iconSet.htmlSnippet) {
+                  const editor = vscode.window.activeTextEditor;
+                  if (editor) await editor.insertSnippet(new vscode.SnippetString(iconSet.htmlSnippet.replace(/\$/g, '\\$')));
+                  else await vscode.env.clipboard.writeText(iconSet.htmlSnippet);
+                }
+              });
           } else {
             throw new Error(`Unsupported image action: ${action}`);
           }
@@ -971,8 +1103,10 @@ export class PixelPilotViewProvider implements vscode.WebviewViewProvider {
           const wasCancelled = this.canvasActionRuns.wasCancelled(actionRequestId);
           if (wasCancelled) postActionEvent({ command: 'actionCancelled' });
           else {
-            postActionEvent({ command: 'actionError', message: err.message });
-            vscode.window.showErrorMessage(`Lỗi ${action}: ${err.message}`);
+            const friendly = describeProviderError(err);
+            postActionEvent({ command: 'actionError', message: friendly.message, errorCode: friendly.code,
+              errorAction: friendly.action, errorActionLabel: friendly.actionLabel, detail: friendly.detail });
+            if (friendly.code === 'unknown') vscode.window.showErrorMessage(`Lỗi ${action}: ${friendly.message}`);
           }
         }
         break;
@@ -981,6 +1115,35 @@ export class PixelPilotViewProvider implements vscode.WebviewViewProvider {
       case 'cancelCanvasAction': {
         const requestId = typeof message.requestId === 'string' ? message.requestId : '';
         this.canvasActionRuns.cancel(requestId);
+        break;
+      }
+
+      case 'diagnoseSetup': {
+        await vscode.commands.executeCommand('pixelPilot.diagnoseSetup');
+        break;
+      }
+
+      case 'detectRegions': {
+        // Smart select: Gemini finds the named object and returns Klein-ready 0–1000 boxes.
+        const requestId = typeof message.requestId === 'string' ? message.requestId : '';
+        const query = typeof message.query === 'string' ? message.query.trim().slice(0, 200) : '';
+        try {
+          if (!query) throw new Error('Hãy nhập đối tượng cần tìm, ví dụ "cái đèn".');
+          if (vscode.workspace.getConfiguration('pixelPilot').get<boolean>('offlineMode', false) === true) {
+            throw new Error('Offline mode đang bật nên không gọi Gemini được.');
+          }
+          const llmProvider = await this.secretManager.getLlmProvider();
+          const apiKey = llmProvider === 'gemini' ? (await this.secretManager.getLLMKey()).trim() : '';
+          if (!apiKey) throw new Error('Chưa cấu hình Gemini API key. Thêm GEMINI_API_KEY vào .env hoặc nhập key LLM.');
+          await this.policy.requireCloudConsent('Gemini', 'Tìm vùng đối tượng trong ảnh');
+          const decoded = decodeImageInput(message.dataUrl);
+          const result = await detectRegions(apiKey, decoded.buffer, decoded.mimeType, query);
+          this.postToWebview({ command: 'regionsDetected', requestId, query, regions: result.regions, model: result.model, latencyMs: result.latencyMs });
+        } catch (error) {
+          const friendly = describeProviderError(error);
+          this.postToWebview({ command: 'regionsDetectError', requestId, query, message: friendly.message,
+            errorAction: friendly.action, errorActionLabel: friendly.actionLabel });
+        }
         break;
       }
 
@@ -1724,6 +1887,39 @@ export class PixelPilotViewProvider implements vscode.WebviewViewProvider {
       }
       if (chosen) {
         await this.runCopilotOperation(sessionId, image, chosen.intent.operation, chosen.intent, text, message.requestId, nodeId);
+        return;
+      }
+      // "xoá cái đèn", "đổi chiếc ghế sang màu vàng": Gemini finds the object and Copilot proposes
+      // FLUX.3 Klein regions on the Canvas. Nothing is sent to Runware until the user runs it there.
+      const parsedObjectEdit = sequentialSteps.length === 1 ? parseObjectEditIntent(text) : null;
+      // Existing local tools win (hair/clothes recolor is free and offline); only the mask-based
+      // inpaint intent is replaced, because finding the object beats asking the user to paint it.
+      const existingIntent = parsedObjectEdit ? this.getCopilotIntent(text, normalized) : null;
+      const objectEdit = parsedObjectEdit && (!existingIntent || existingIntent.operation === 'inpaint') ? parsedObjectEdit : null;
+      if (objectEdit && image) {
+        const apiKey = await this.geminiKeyForCloud();
+        if (!apiKey) {
+          reply(`Để tự khoanh “${objectEdit.object}”, mình cần Gemini API key (miễn phí ở Google AI Studio, thêm GEMINI_API_KEY vào .env). `
+            + 'Bạn cũng có thể mở tab **Chỉnh sửa**, bấm **FLUX.3 Box** (phím X) và tự kéo khung quanh đối tượng.');
+          return;
+        }
+        await this.policy.requireCloudConsent('Gemini', 'Tìm vùng đối tượng trong ảnh');
+        const decoded = decodeImageInput(suppliedImage || storedImage);
+        const detection = await detectRegions(apiKey, decoded.buffer, decoded.mimeType, objectEdit.object);
+        if (detection.regions.length === 0) {
+          reply(`Mình không tìm thấy “${objectEdit.object}” trong ảnh. Hãy thử gọi tên khác (ví dụ “cái đèn cây”), hoặc tự kéo khung bằng **FLUX.3 Box** trong tab Chỉnh sửa.`);
+          return;
+        }
+        const instruction = objectEdit.mode === 'edit'
+          ? (await toEnglishInstruction(apiKey, objectEdit.instruction)).instruction : '';
+        const regions = detection.regions.map((region, index) => ({
+          id: `r${index + 1}`, description: region.label, mode: objectEdit.mode, sourceBox: region.box
+        }));
+        this.postToWebview({ command: 'fluxProposal', regions, instruction, query: objectEdit.object, latencyMs: detection.latencyMs });
+        const action = objectEdit.mode === 'remove' ? 'Xoá' : 'Sửa';
+        reply(`Đã khoanh **${regions.length} vùng** cho “${objectEdit.object}” (${regions.map(region => region.description).join(', ')}) trong ${(detection.latencyMs / 1000).toFixed(1)}s. `
+          + `Mình đã mở Canvas ở chế độ **${action}**. Hãy kiểm tra khung rồi bấm **Chỉnh bằng Runware** (FLUX.3 Klein, khoảng 10 giây, khoảng $0.004 với ảnh 1024px). `
+          + 'Ảnh chưa được gửi lên Runware cho tới khi bạn bấm.');
         return;
       }
       if (sequentialSteps.length === 1 && /^(?:\/analyze|\/analyse)\b|phan tich|danh gia|nhan xet|nen (?:chinh|sua|lam) gi|can (?:chinh|sua) gi|goi y (?:chinh|sua)|tu van (?:chinh|sua)|anh nay (?:the nao|dep khong)|analy[sz]e (?:this |the )?image|what should i (?:edit|fix)/.test(normalized)) {

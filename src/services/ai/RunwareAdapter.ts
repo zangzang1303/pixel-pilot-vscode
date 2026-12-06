@@ -5,6 +5,64 @@ import { IAIProvider } from './IAIProvider';
 import { AIResult } from '../session/types';
 import { ImageProcessor } from '../image/ImageProcessor';
 import { fetchWithTimeout } from '../../utils/fetchWithTimeout';
+import { FluxBox, FluxRegion, validateFluxBox, validateFluxInstruction, validateFluxRegions } from '../../shared/tool-contracts';
+
+export const FLUX_KLEIN_MODEL = 'bfl:flux@3-image-klein';
+/** Runware-hosted FLUX.1 schnell: cheap, fast, and usable on trial credit. */
+export const RUNWARE_GENERATION_MODEL = 'runware:100@1';
+/** Longest side sent to Klein. Larger inputs are downscaled to keep a run near $0.013 and resized back afterwards. */
+export const FLUX_KLEIN_MAX_SIDE = 2048;
+
+/** Keep the aspect ratio, cap the longest side, and snap each side to the provider's step. */
+export function providerRequestSize(width: number, height: number, maxSide: number, step: number, upper = 4096): { width: number; height: number } {
+  if (!(width > 0) || !(height > 0)) throw new Error('Image size is unknown.');
+  const scale = Math.min(1, maxSide / Math.max(width, height));
+  const snap = (value: number) => Math.min(upper, Math.max(128, Math.round(value * scale / step) * step));
+  return { width: snap(width), height: snap(height) };
+}
+
+/** Klein accepts 128–4096 px per side in steps of 16; keep the aspect ratio and cap the longest side. */
+export function fluxKleinRequestSize(width: number, height: number, maxSide = FLUX_KLEIN_MAX_SIDE): { width: number; height: number } {
+  return providerRequestSize(width, height, maxSide, 16);
+}
+
+/** Runware FLUX.1 inpaint requires 128–2048 px per side in multiples of 64; 1024 keeps a run near $0.001–0.002. */
+export function runwareInpaintRequestSize(width: number, height: number): { width: number; height: number } {
+  return providerRequestSize(width, height, 1024, 64, 2048);
+}
+
+/** Compose the Klein prompt; each region is referenced as <id> so the model ties text to its box. */
+export function buildFluxRegionPrompt(regions: FluxRegion[], instruction: string): string {
+  // Klein follows prompts that describe the finished picture far better than imperative commands:
+  // live tests showed "Remove <lamp>" left the lamp in place, while "<lamp> is gone; only wall and
+  // floor remain there" removed it cleanly. So every region is phrased as the resulting state.
+  const lines: string[] = ['The same photo as the reference.'];
+  if (instruction) lines.push(instruction);
+  for (const region of regions) {
+    if (region.mode === 'edit') lines.push(`<${region.id}> (${region.description}) shows the requested change within its region.`);
+    else if (region.mode === 'move') lines.push(`<${region.id}> (${region.description}) now stands at its new position with the same appearance; its old spot shows only the surrounding background.`);
+    else lines.push(`<${region.id}> (${region.description}) is gone: where it was there is only the surrounding background, seamlessly continued.`);
+  }
+  lines.push('Everything else stays exactly as in the reference.');
+  return lines.join(' ');
+}
+
+/** Prompt for the box -> mask -> inpaint fallback (no move support: inpaint cannot relocate content). */
+export function buildRegionInpaintPrompt(regions: FluxRegion[], instruction: string): string {
+  // Inpaint prompts describe what should appear inside the mask, not the whole picture.
+  const parts: string[] = [];
+  const edits = regions.filter(region => region.mode === 'edit');
+  const removals = regions.filter(region => region.mode === 'remove');
+  if (edits.length) parts.push(`${instruction || 'a cleaner, higher quality version'} (in place of the ${edits.map(region => region.description).join(' and the ')})`);
+  if (removals.length) parts.push(`plain continuation of the surrounding background where the ${removals.map(region => region.description).join(' and the ')} was, nothing there`);
+  parts.push('same lighting and perspective, photorealistic, seamless');
+  return parts.join('; ');
+}
+
+function fluxTargetBox(region: FluxRegion): FluxBox | null {
+  if (region.mode === 'remove') return null;
+  return region.mode === 'move' && region.targetBox ? region.targetBox : region.sourceBox;
+}
 
 export class RunwareAdapter implements IAIProvider {
   public name = 'Runware SOTA Cloud Vision';
@@ -111,7 +169,7 @@ export class RunwareAdapter implements IAIProvider {
     return result;
   }
 
-  public async dispatchTasks(tasks: any[], signal?: AbortSignal): Promise<{ data: any; latencyMs: number }> {
+  public async dispatchTasks(tasks: any[], signal?: AbortSignal, timeoutMs = 30_000): Promise<{ data: any; latencyMs: number }> {
     if (signal?.aborted) throw new Error('Provider request cancelled.');
     // A connected adapter must recheck the vault immediately before each send.
     // Clearing a key cannot leave an old in-memory adapter authorized.
@@ -133,7 +191,7 @@ export class RunwareAdapter implements IAIProvider {
       // Runware reports the exact charge per task when includeCost is requested.
       body: JSON.stringify(tasks.map(task => ({ ...task, includeCost: true }))),
       signal
-    });
+    }, timeoutMs);
 
     if (signal?.aborted) throw new Error('Provider request cancelled.');
 
@@ -159,33 +217,105 @@ export class RunwareAdapter implements IAIProvider {
     return { data: resultData, latencyMs };
   }
 
-  /** Edit an object inside a normalized [top, left, bottom, right] box. */
-  public async editBoundingBox(imageInput: string, box: number[], description: string, instruction: string, signal?: AbortSignal): Promise<AIResult> {
-    const model = 'bfl:flux@3-image-klein';
+  /**
+   * Text-to-image on a Runware-hosted model (FLUX.1 schnell, ~$0.001 at 512 px). Runware-hosted
+   * models run on trial credit, unlike BFL's FLUX.3 family which needs a paid account.
+   */
+  public async generateImage(prompt: string, options: { width?: number; height?: number; steps?: number; seed?: number } = {},
+    signal?: AbortSignal): Promise<AIResult> {
+    const model = RUNWARE_GENERATION_MODEL;
     try {
-      if (box.length !== 4 || box.some(value => !Number.isInteger(value) || value < 0 || value > 1000) ||
-          box[0] >= box[2] || box[1] >= box[3]) {
-        throw new Error('Bounding box phải có dạng [trên, trái, dưới, phải] trong khoảng 0–1000.');
-      }
-      if (!description.trim() || !instruction.trim()) throw new Error('Cần mô tả đối tượng và yêu cầu chỉnh sửa.');
+      if (!prompt.trim()) throw new Error('Prompt rỗng.');
+      const size = providerRequestSize(options.width || 1024, options.height || 1024, 1536, 64, 2048);
+      const steps = Math.min(8, Math.max(1, Math.round(options.steps && options.steps <= 8 ? options.steps : 4)));
+      const seed = Number.isInteger(options.seed) && options.seed! >= 0 ? options.seed! : Math.floor(Math.random() * 2147483647);
       const taskUUID = crypto.randomUUID();
       const { data, latencyMs } = await this.dispatchTasks([{
-        taskType: 'imageInference', taskUUID, model,
-        positivePrompt: `${instruction.trim()} Edit <selected_1> in the specified region. Preserve the rest of the reference image as closely as possible.`,
-        inputs: { referenceImages: [this.normalizeImageInput(imageInput)] },
-        settings: { boundingBoxes: [{ id: 'selected_1', referenceIndex: 0, sourceBox: box, targetBox: box, description: description.trim() }] },
-        steps: 16, outputFormat: 'PNG', outputType: 'dataURI', includeCost: true
-      }], signal);
+        taskType: 'imageInference', taskUUID, model, positivePrompt: prompt.trim(),
+        width: size.width, height: size.height, steps, seed, numberResults: 1,
+        outputFormat: 'PNG', outputType: 'dataURI'
+      }], signal, 90_000);
       if (signal?.aborted) throw new Error('Provider request cancelled.');
       const result = this.selectTaskResult(data, taskUUID);
       const outputImageUri = this.extractImageOutput(result);
-      if (!outputImageUri) throw new Error('Runware không trả về ảnh kết quả.');
-      const reportedCost = typeof result.cost === 'number' && Number.isFinite(result.cost) && result.cost >= 0 ? result.cost : undefined;
-      return { success: true, outputImageUri, metrics: { model, latencyMs, costUsd: reportedCost,
-        costStatus: reportedCost === undefined ? 'unknown' : 'actual' } };
+      if (!outputImageUri) throw new Error('Runware không trả về ảnh.');
+      return { success: true, outputImageUri, seed: typeof result.seed === 'number' ? result.seed : seed,
+        metrics: { model: `Runware ${model} (FLUX.1 schnell)`, latencyMs, width: size.width, height: size.height, ...this.reportedCostMetrics(result) } };
     } catch (error: any) {
       return { success: false, error: error.message || String(error), metrics: { model, latencyMs: 0, costStatus: 'unknown' } };
     }
+  }
+
+  /** Edit an object inside a normalized [top, left, bottom, right] box (single edit region). */
+  public async editBoundingBox(imageInput: string, box: number[], description: string, instruction: string, signal?: AbortSignal): Promise<AIResult> {
+    try {
+      validateFluxBox(box, 'Bounding box');
+    } catch {
+      return { success: false, error: 'Bounding box phải có dạng [trên, trái, dưới, phải] trong khoảng 0–1000.',
+        metrics: { model: FLUX_KLEIN_MODEL, latencyMs: 0, costStatus: 'unknown' } };
+    }
+    if (!description.trim() || !instruction.trim()) {
+      return { success: false, error: 'Cần mô tả đối tượng và yêu cầu chỉnh sửa.',
+        metrics: { model: FLUX_KLEIN_MODEL, latencyMs: 0, costStatus: 'unknown' } };
+    }
+    return this.editRegions(imageInput, [{ id: 'selected_1', mode: 'edit', description, sourceBox: box as FluxBox }], instruction, signal);
+  }
+
+  /**
+   * FLUX.3 Klein region edit: each region is edited in place, moved/resized, or removed.
+   * The request uses the source aspect ratio (snapped to 16 px, longest side capped) and the
+   * result is resized back to the exact source size so history and previews stay aligned.
+   */
+  public async editRegions(imageInput: string, rawRegions: FluxRegion[], rawInstruction: string, signal?: AbortSignal): Promise<AIResult> {
+    const model = FLUX_KLEIN_MODEL;
+    try {
+      const regions = validateFluxRegions(rawRegions);
+      const instruction = validateFluxInstruction(regions, rawInstruction);
+      const reference = this.normalizeImageInput(imageInput);
+      const sourceMeta = await sharp(this.getBufferFromInput(reference)).metadata();
+      if (!sourceMeta.width || !sourceMeta.height) throw new Error('Không đọc được kích thước ảnh nguồn.');
+      const size = fluxKleinRequestSize(sourceMeta.width, sourceMeta.height);
+      const taskUUID = crypto.randomUUID();
+      const { data, latencyMs } = await this.dispatchTasks([{
+        taskType: 'imageInference', taskUUID, model,
+        positivePrompt: buildFluxRegionPrompt(regions, instruction),
+        width: size.width, height: size.height,
+        inputs: { referenceImages: [reference] },
+        settings: {
+          boundingBoxes: regions.map(region => ({
+            id: region.id, description: region.description, referenceIndex: 0,
+            sourceBox: region.sourceBox, targetBox: fluxTargetBox(region)
+          }))
+        },
+        steps: 16, outputFormat: 'PNG', outputType: 'dataURI', includeCost: true
+      }], signal, 120_000);
+      if (signal?.aborted) throw new Error('Provider request cancelled.');
+      const result = this.selectTaskResult(data, taskUUID);
+      const rawOutput = this.extractImageOutput(result);
+      if (!rawOutput) throw new Error('Runware không trả về ảnh kết quả.');
+      const outputImageUri = await this.resizeOutputTo(rawOutput, sourceMeta.width, sourceMeta.height, signal);
+      return { success: true, outputImageUri, metrics: { model, latencyMs, ...this.reportedCostMetrics(result) } };
+    } catch (error: any) {
+      return { success: false, error: error.message || String(error), metrics: { model, latencyMs: 0, costStatus: 'unknown' } };
+    }
+  }
+
+  /** Download (if needed) and resize a provider image to the exact source size as a PNG data URI. */
+  private async resizeOutputTo(imageOutput: string, width: number, height: number, signal?: AbortSignal): Promise<string> {
+    let buffer: Buffer;
+    if (/^https?:\/\//i.test(imageOutput)) {
+      const response = await fetchWithTimeout(imageOutput, { signal });
+      if (!response.ok) throw new Error(`Không tải được ảnh kết quả (HTTP ${response.status}).`);
+      buffer = Buffer.from(await response.arrayBuffer());
+    } else {
+      buffer = this.getBufferFromInput(imageOutput);
+    }
+    if (signal?.aborted) throw new Error('Provider request cancelled.');
+    const meta = await sharp(buffer).metadata();
+    const png = meta.width === width && meta.height === height && meta.format === 'png'
+      ? buffer
+      : await sharp(buffer).resize(width, height, { fit: 'fill' }).png().toBuffer();
+    return `data:image/png;base64,${png.toString('base64')}`;
   }
 
   /**
@@ -370,6 +500,10 @@ export class RunwareAdapter implements IAIProvider {
       if (!hasEditablePixel) throw new Error('Inpaint mask does not contain an editable region.');
       const seedImg = this.normalizeImageInput(imageInput);
       const maskImg = this.normalizeImageInput(maskInput);
+      const seedMeta = await sharp(this.getBufferFromInput(seedImg)).metadata();
+      if (!seedMeta.width || !seedMeta.height) throw new Error('Không đọc được kích thước ảnh nguồn.');
+      // Runware rejects inpaint requests without width/height in multiples of 64.
+      const size = runwareInpaintRequestSize(seedMeta.width, seedMeta.height);
       const taskUUID = crypto.randomUUID();
       const payload = [
         {
@@ -378,6 +512,8 @@ export class RunwareAdapter implements IAIProvider {
           positivePrompt: prompt || 'high quality restoration, seamless blending',
           seedImage: seedImg,
           maskImage: maskImg,
+          width: size.width,
+          height: size.height,
           model: 'runware:100@1',
           outputFormat: 'PNG',
           outputType: 'dataURI'

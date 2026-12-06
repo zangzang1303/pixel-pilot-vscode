@@ -4,6 +4,12 @@ import { AIResult } from '../session/types';
 
 type InvokeGeneration = Pick<InvokeApiService, 'ping' | 'getModels' | 'generateTextToImage'>;
 type ComfyGeneration = Pick<ComfyUIAdapter, 'generateImage'>;
+export interface CloudGeneration {
+  generateImage(prompt: string, options: { width?: number; height?: number; steps?: number; seed?: number }, signal?: AbortSignal): Promise<AIResult>;
+}
+/** "local" = InvokeAI then ComfyUI (default); "cloud" = Runware-hosted model. */
+export type GenerationEngine = 'local' | 'cloud';
+export type CanvasGenerationOptions = GenerationOptions & { engine?: GenerationEngine };
 
 function cancelled(): Error { return new Error('Generation cancelled.'); }
 
@@ -25,19 +31,31 @@ function waitForResult<T>(pending: Promise<T>, signal?: AbortSignal): Promise<T>
 export class CanvasGenerationExecutor {
   constructor(
     private readonly invoke: InvokeGeneration,
-    private readonly makeComfy: () => ComfyGeneration = () => new ComfyUIAdapter()
+    private readonly makeComfy: () => ComfyGeneration = () => new ComfyUIAdapter(),
+    private readonly makeCloud?: () => CloudGeneration
   ) {}
 
   public async execute(
     prompt: string,
     model?: string | InvokeModel,
-    options: GenerationOptions = {},
+    options: CanvasGenerationOptions = {},
     onProgress?: (status: string, percentage?: number) => void,
     signal?: AbortSignal
   ): Promise<{ result: AIResult; imageName: string }> {
     const startedAt = Date.now();
     if (typeof prompt !== 'string' || !prompt.trim() || prompt.length > 4096) {
       throw new Error('Generation prompt must contain 1–4096 characters.');
+    }
+
+    if (options.engine === 'cloud') {
+      if (!this.makeCloud) throw new Error('Cloud generation is not configured.');
+      onProgress?.('Đang sinh ảnh trên Runware (FLUX.1 schnell)...', 40);
+      const result = await this.makeCloud().generateImage(prompt, {
+        width: options.width, height: options.height, steps: options.steps, seed: options.seed
+      }, signal);
+      if (signal?.aborted) throw cancelled();
+      if (!result.success || !result.outputImageUri) throw new Error(result.error || 'Runware did not return an image.');
+      return { result, imageName: 'PixelPilot_Runware.png' };
     }
 
     if (signal?.aborted) throw cancelled();

@@ -15,6 +15,11 @@ import {
   FolderOpen,
   Save
 } from 'lucide-react';
+import {
+  FluxRegionOverlay, FluxRegionToolbar, FluxUiRegion, FluxDrawTarget, newFluxRegion, fluxRegionsPayload, fluxRegionsProblem,
+  mergeDetectedRegions, FluxProposal
+} from './FluxRegionEditor';
+import { vscode } from '../utils/vscode';
 
 interface CanvasProps {
   browserMode?: boolean;
@@ -28,6 +33,13 @@ interface CanvasProps {
   onOpenImage?: () => void;
   onSaveImage?: () => void;
   onApplyAction?: (action: string, options?: any) => void;
+  /** True after Runware refused FLUX.3 for this account; the toolbar then leads with Inpaint. */
+  fluxExternalBlocked?: boolean;
+  /** Incremented by the error toast's "Sửa bằng Inpaint" button. */
+  inpaintFallbackSignal?: number;
+  /** Regions proposed by Copilot (Gemini detection); a new nonce loads them. */
+  fluxProposal?: FluxProposal | null;
+  onFluxProposalLoaded?: () => void;
 }
 
 export const Canvas: React.FC<CanvasProps> = ({
@@ -41,7 +53,11 @@ export const Canvas: React.FC<CanvasProps> = ({
   snippetInserted,
   onOpenImage,
   onSaveImage,
-  onApplyAction
+  onApplyAction,
+  fluxExternalBlocked = false,
+  inpaintFallbackSignal = 0,
+  fluxProposal = null,
+  onFluxProposalLoaded
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -53,11 +69,66 @@ export const Canvas: React.FC<CanvasProps> = ({
   const [isDrawing, setIsDrawing] = useState<boolean>(false);
   const [hasMask, setHasMask] = useState<boolean>(false);
   const [boxMode, setBoxMode] = useState(false);
-  const [box, setBox] = useState<[number, number, number, number] | null>(null);
-  const boxStart = useRef<[number, number] | null>(null);
-  const boxPointerId = useRef<number | null>(null);
-  const [boxDescription, setBoxDescription] = useState('');
+  const [regions, setRegions] = useState<FluxUiRegion[]>([]);
+  const [drawTarget, setDrawTarget] = useState<FluxDrawTarget | null>(null);
   const [boxInstruction, setBoxInstruction] = useState('');
+  const loadedImageUrlRef = useRef<string | null>(null);
+  const [detecting, setDetecting] = useState(false);
+  const [detectStatus, setDetectStatus] = useState('');
+  const detectRequestRef = useRef('');
+
+  // Smart select replies from the Host (Gemini box_2d → regions the user reviews before running).
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      const message = event.data;
+      if (!message || (message.command !== 'regionsDetected' && message.command !== 'regionsDetectError')) return;
+      if (!detectRequestRef.current || message.requestId !== detectRequestRef.current) return;
+      detectRequestRef.current = '';
+      setDetecting(false);
+      if (message.command === 'regionsDetectError') {
+        setDetectStatus(`Không tìm được: ${message.message || 'lỗi không rõ'}`);
+        return;
+      }
+      const found: Array<{ label: string; box: [number, number, number, number] }> = Array.isArray(message.regions) ? message.regions : [];
+      if (found.length === 0) {
+        setDetectStatus(`Gemini không thấy "${message.query}" trong ảnh. Thử từ khác hoặc tự kéo khung.`);
+        return;
+      }
+      setRegions(current => {
+        const merged = mergeDetectedRegions(current, found);
+        setDrawTarget(merged.length ? { index: merged.length - 1, which: 'source' } : null);
+        return merged;
+      });
+      const seconds = typeof message.latencyMs === 'number' ? ` · ${(message.latencyMs / 1000).toFixed(1)}s` : '';
+      setDetectStatus(`Đã tìm ${found.length} vùng cho "${message.query}"${seconds}. Kiểm tra khung, chọn chế độ rồi chạy.`);
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, []);
+
+  const lastProposal = useRef<number | null>(null);
+  useEffect(() => {
+    if (!fluxProposal || fluxProposal.nonce === lastProposal.current) return;
+    lastProposal.current = fluxProposal.nonce;
+    setBrushMode('none');
+    setBoxMode(true);
+    setRegions(fluxProposal.regions.slice(0, 5));
+    setBoxInstruction(fluxProposal.instruction);
+    setDrawTarget({ index: 0, which: 'source' });
+    const seconds = fluxProposal.latencyMs !== undefined ? ` trong ${(fluxProposal.latencyMs / 1000).toFixed(1)}s` : '';
+    setDetectStatus(`Copilot đã khoanh ${fluxProposal.regions.length} vùng cho "${fluxProposal.query}"${seconds}. Kiểm tra khung rồi chạy.`);
+    onFluxProposalLoaded?.();
+  }, [fluxProposal]);
+
+  const detectRegions = (query: string) => {
+    if (!imageUrl || detecting) return;
+    const requestId = `detect-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    detectRequestRef.current = requestId;
+    setDetecting(true);
+    setDetectStatus(`Gemini đang tìm "${query}"…`);
+    vscode.postMessage({ command: 'detectRegions', requestId, query, dataUrl: imageUrl });
+  };
+  const [imageSize, setImageSize] = useState<{ width: number; height: number }>({ width: 0, height: 0 });
 
   // Zoom / View state
   const [zoom, setZoom] = useState<number>(1);
@@ -90,10 +161,18 @@ export const Canvas: React.FC<CanvasProps> = ({
         maskCtx.clearRect(0, 0, maskCanvas.width, maskCanvas.height);
       }
       setHasMask(false);
-      setBox(null);
-      setBoxMode(false);
-      setBoxDescription('');
-      setBoxInstruction('');
+      setImageSize({ width: img.naturalWidth, height: img.naturalHeight });
+      // Regions belong to the previous image, so clear them only when the image really changed.
+      // On a fresh mount the state is already empty, and clearing here would wipe a Copilot
+      // proposal loaded while this image was still decoding.
+      const previous = loadedImageUrlRef.current;
+      loadedImageUrlRef.current = imageUrl;
+      if (previous !== null && previous !== imageUrl) {
+        setBoxMode(false);
+        setRegions([]);
+        setDrawTarget(null);
+        setBoxInstruction('');
+      }
     };
     img.src = imageUrl;
   }, [imageUrl]);
@@ -172,22 +251,39 @@ export const Canvas: React.FC<CanvasProps> = ({
     }
   };
 
-  const boxPoint = (event: React.PointerEvent<HTMLDivElement>): [number, number] => {
-    const rect = event.currentTarget.getBoundingClientRect();
-    return [Math.max(0, Math.min(1000, Math.round((event.clientY - rect.top) / rect.height * 1000))),
-      Math.max(0, Math.min(1000, Math.round((event.clientX - rect.left) / rect.width * 1000)))];
+  const toggleBoxMode = () => {
+    const next = !boxMode;
+    setBrushMode('none');
+    setBoxMode(next);
+    // Start with one region ready to draw so a single drag is enough for the common case.
+    if (next && regions.length === 0) {
+      setRegions([newFluxRegion([])]);
+      setDrawTarget({ index: 0, which: 'source' });
+    }
   };
 
-  const updateBox = (end: [number, number]) => {
-    if (!boxStart.current) return;
-    const [top, left] = boxStart.current;
-    setBox([Math.min(top, end[0]), Math.min(left, end[1]), Math.max(top, end[0]), Math.max(left, end[1])]);
+  const drawRegionBox = (target: FluxDrawTarget, drawn: [number, number, number, number]) => {
+    setRegions(current => current.map((region, index) => index !== target.index ? region
+      : target.which === 'source' ? { ...region, sourceBox: drawn } : { ...region, targetBox: drawn }));
   };
 
   const runBoxEdit = () => {
-    if (!box || box[2] - box[0] < 5 || box[3] - box[1] < 5 || !boxDescription.trim() || !boxInstruction.trim()) return;
-    onApplyAction?.('fluxBoxEdit', { box, description: boxDescription.trim(), instruction: boxInstruction.trim() });
+    if (fluxRegionsProblem(regions, boxInstruction)) return;
+    onApplyAction?.('fluxBoxEdit', fluxRegionsPayload(regions, boxInstruction));
   };
+
+  const runBoxInpaint = () => {
+    if (fluxRegionsProblem(regions, boxInstruction) || regions.some(region => region.mode === 'move')) return;
+    onApplyAction?.('fluxBoxEdit', { ...fluxRegionsPayload(regions, boxInstruction), engine: 'inpaint' });
+  };
+
+  // The error toast can ask for the Inpaint fallback with the regions already drawn.
+  const lastFallbackSignal = useRef(inpaintFallbackSignal);
+  useEffect(() => {
+    if (inpaintFallbackSignal === lastFallbackSignal.current) return;
+    lastFallbackSignal.current = inpaintFallbackSignal;
+    runBoxInpaint();
+  }, [inpaintFallbackSignal]);
 
   const copyImage = async () => {
     if (!imageUrl) return;
@@ -227,6 +323,9 @@ export const Canvas: React.FC<CanvasProps> = ({
     } else if (event.key === 'e' || event.key === 'E') {
       event.preventDefault();
       setBrushMode((mode) => mode === 'eraser' ? 'none' : 'eraser');
+    } else if ((event.key === 'x' || event.key === 'X') && imageUrl && !browserMode) {
+      event.preventDefault();
+      toggleBoxMode();
     } else if (event.key === 'Escape') {
       event.preventDefault();
       setBrushMode('none');
@@ -284,11 +383,11 @@ export const Canvas: React.FC<CanvasProps> = ({
           </button>
 
           {!browserMode && <button
-            onClick={() => { setBoxMode(value => !value); setBrushMode('none'); }}
+            onClick={toggleBoxMode}
             aria-pressed={boxMode}
             disabled={!imageUrl}
             className={`px-2 py-1 rounded-lg text-xs ${boxMode ? 'bg-violet-600 text-white' : 'text-slate-300 hover:bg-slate-800 disabled:opacity-40'}`}
-            title="Khoanh vùng đối tượng để chỉnh bằng FLUX.3 Klein trên Runware"
+            title="Khoanh vùng đối tượng để sửa, di chuyển hoặc xoá bằng FLUX.3 Klein trên Runware (phím X)"
           >FLUX.3 Box</button>}
 
           {brushMode !== 'none' && (
@@ -331,7 +430,7 @@ export const Canvas: React.FC<CanvasProps> = ({
         {/* View & Export Tools */}
         <div className="flex items-center gap-2">
           <span className="hidden 2xl:inline text-[10px] text-slate-500 font-mono mr-1 whitespace-nowrap shrink-0">
-            B: Brush · E: Eraser · Esc: Thoát · +/-: Zoom · 0: 100%
+            B: Brush · E: Eraser · X: FLUX Box · Esc: Thoát · +/-: Zoom · 0: 100%
           </span>
           {/* Open Image Button */}
           {onOpenImage && (
@@ -427,15 +526,24 @@ export const Canvas: React.FC<CanvasProps> = ({
         </div>
       </div>
 
-      {boxMode && <div className="px-3 py-2 border-b border-slate-800 bg-slate-900 flex flex-wrap items-center gap-2 text-xs z-10">
-        <span className="text-slate-300">Kéo khung quanh đối tượng trên ảnh.</span>
-        <input aria-label="Mô tả đối tượng" placeholder="Đối tượng trong khung" value={boxDescription}
-          onChange={event => setBoxDescription(event.target.value)} className="bg-slate-800 border border-slate-700 rounded px-2 py-1 min-w-40" />
-        <input aria-label="Yêu cầu chỉnh sửa" placeholder="Muốn thay đổi thế nào?" value={boxInstruction}
-          onChange={event => setBoxInstruction(event.target.value)} className="bg-slate-800 border border-slate-700 rounded px-2 py-1 min-w-52 flex-1" />
-        <button onClick={runBoxEdit} disabled={!box || box[2] - box[0] < 5 || box[3] - box[1] < 5 || !boxDescription.trim() || !boxInstruction.trim()}
-          className="bg-violet-600 hover:bg-violet-500 disabled:opacity-40 rounded px-2 py-1 text-white">Chỉnh bằng Runware</button>
-      </div>}
+      {boxMode && (
+        <FluxRegionToolbar
+          regions={regions}
+          instruction={boxInstruction}
+          drawTarget={drawTarget}
+          imageWidth={imageSize.width}
+          imageHeight={imageSize.height}
+          onChange={setRegions}
+          onInstructionChange={setBoxInstruction}
+          onDrawTargetChange={setDrawTarget}
+          onSubmit={runBoxEdit}
+          onSubmitInpaint={runBoxInpaint}
+          externalBlocked={fluxExternalBlocked}
+          onDetect={browserMode ? undefined : detectRegions}
+          detecting={detecting}
+          detectStatus={detectStatus}
+        />
+      )}
 
       {/* Main Canvas Viewport */}
       <div
@@ -467,27 +575,7 @@ export const Canvas: React.FC<CanvasProps> = ({
                 brushMode !== 'none' && !boxMode ? 'cursor-crosshair' : 'pointer-events-none'
               } touch-none`}
             />
-            {boxMode && <div className="absolute inset-0 cursor-crosshair touch-none"
-              onPointerDown={event => {
-                if (event.button !== 0) return;
-                event.preventDefault();
-                event.currentTarget.setPointerCapture(event.pointerId);
-                boxPointerId.current = event.pointerId;
-                boxStart.current = boxPoint(event);
-                updateBox(boxPoint(event));
-              }}
-              onPointerMove={event => {
-                if (boxPointerId.current === event.pointerId && boxStart.current) updateBox(boxPoint(event));
-              }}
-              onPointerUp={event => {
-                if (boxPointerId.current !== event.pointerId) return;
-                updateBox(boxPoint(event));
-                boxPointerId.current = null;
-                boxStart.current = null;
-              }}
-              onPointerCancel={() => { boxPointerId.current = null; boxStart.current = null; }}
-            >{box && <div className="absolute border-2 border-violet-400 bg-violet-500/15 pointer-events-none"
-              style={{ top: `${box[0] / 10}%`, left: `${box[1] / 10}%`, height: `${(box[2] - box[0]) / 10}%`, width: `${(box[3] - box[1]) / 10}%` }} />}</div>}
+            {boxMode && <FluxRegionOverlay regions={regions} drawTarget={drawTarget} onDraw={drawRegionBox} />}
           </div>
         ) : (
           !isGenerating && (

@@ -2,6 +2,7 @@
 import { AgentToolRegistry, ToolValidationError } from './AgentToolRegistry';
 import { AgentContext, AgentDecision } from './VisionAgentOrchestrator';
 import { fetchWithTimeout } from '../../utils/fetchWithTimeout';
+import { GEMINI_DEFAULT_MODEL, postGemini } from './geminiConfig';
 
 export interface LLMConfig {
   provider: 'gemini' | 'openai' | 'groq' | 'openrouter' | 'ollama' | 'local';
@@ -25,10 +26,14 @@ export class LLMProvider {
     // If Gemini key is available, call Google Gemini Multimodal Vision API
     if (provider === 'gemini' && apiKey) {
       try {
-        return await this.callGeminiVision(prompt, context, apiKey, config?.model || 'gemini-1.5-flash');
+        return await this.callGeminiVision(prompt, context, apiKey, config?.model || GEMINI_DEFAULT_MODEL);
       } catch (err: any) {
         if (err instanceof ToolValidationError) throw err;
         console.warn('[PixelPilot LLM] Gemini request failed; using local reasoning.');
+        // Say why the local reasoner answered instead of silently pretending Gemini ran.
+        const local = await this.runLocalCognitiveReasoner(prompt, context);
+        const reason = String(err?.message || err).replace(/AIza[0-9A-Za-z_\-]{20,}/g, '***').slice(0, 160);
+        return { ...local, llmModelUsed: `Local reasoner (Gemini lỗi: ${reason})` };
       }
     }
 
@@ -53,9 +58,8 @@ export class LLMProvider {
     userPrompt: string,
     context: AgentContext | undefined,
     apiKey: string,
-    modelName: string = 'gemini-1.5-flash'
+    modelName: string = GEMINI_DEFAULT_MODEL
   ): Promise<AgentDecision & { llmModelUsed: string }> {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
 
     const toolsDef = AgentToolRegistry.getAllTools().map(t => ({
       name: t.name,
@@ -148,18 +152,7 @@ QUY TẮC PHÂN BIỆT Ý ĐỊNH RÕ RÀNG:
       }
     };
 
-    const res = await fetchWithTimeout(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body)
-    });
-
-    if (!res.ok) {
-      const errText = await res.text();
-      throw new Error(`Gemini API Error (${res.status}): ${errText}`);
-    }
-
-    const data = await res.json() as any;
+    const { json: data, model: usedModel } = await postGemini(apiKey, body, { label: 'Gemini', model: modelName, timeoutMs: 60_000 });
     const candidate = data.candidates?.[0];
     const callPart = candidate?.content?.parts?.find((p: any) => p.functionCall);
 
@@ -177,11 +170,11 @@ QUY TẮC PHÂN BIỆT Ý ĐỊNH RÕ RÀNG:
         intent,
         thought,
         reasoningSteps: [
-          `Đã gửi ảnh & prompt lên Google Gemini Vision (${modelName}).`,
+          `Đã gửi ảnh & prompt lên Google Gemini Vision (${usedModel}).`,
           `Gemini suy luận hình ảnh và cấu trúc yêu cầu người dùng.`,
           `Gemini Function Call: ${toolName} -> ${JSON.stringify(args)}`
         ],
-        llmModelUsed: `Google Gemini (${modelName})`
+        llmModelUsed: `Google Gemini (${usedModel})`
       };
     }
 
@@ -197,7 +190,7 @@ QUY TẮC PHÂN BIỆT Ý ĐỊNH RÕ RÀNG:
         `Gemini nhận diện câu nói là hội thoại tự nhiên / câu hỏi tư vấn.`,
         `Phản hồi bằng ngôn ngữ tự nhiên không gọi công cụ.`
       ],
-      llmModelUsed: `Google Gemini (${modelName})`
+      llmModelUsed: `Google Gemini (${usedModel})`
     };
   }
 
@@ -220,7 +213,7 @@ QUY TẮC PHÂN BIỆT Ý ĐỊNH RÕ RÀNG:
     );
 
     const defaultModel = provider === 'groq' ? 'llama-3.3-70b-versatile' :
-                         provider === 'openrouter' ? 'google/gemini-2.0-flash-exp:free' :
+                         provider === 'openrouter' ? 'google/gemini-2.5-flash' :
                          provider === 'ollama' ? 'llama3' : 'gpt-4o-mini';
     const model = modelName || defaultModel;
 

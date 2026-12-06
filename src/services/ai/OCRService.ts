@@ -5,6 +5,7 @@ import { SecretManager } from '../security/SecretManager';
 import { PolicyService } from '../security/PolicyService';
 import { validateImageBuffer } from '../../utils/imageData';
 import { fetchWithTimeout } from '../../utils/fetchWithTimeout';
+import { geminiText, postGemini } from './geminiConfig';
 
 export class OCRService implements IOCRService {
   private static instance: OCRService;
@@ -79,7 +80,6 @@ Do NOT summarize, do NOT omit, and do NOT add explanatory text. Output ONLY the 
   }
 
   private async callGeminiOCR(apiKey: string, base64: string, mime: string, prompt: string): Promise<string> {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`;
     const payload = {
       contents: [{
         parts: [
@@ -89,18 +89,8 @@ Do NOT summarize, do NOT omit, and do NOT add explanatory text. Output ONLY the 
       }]
     };
 
-    const res = await fetchWithTimeout(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    });
-
-    if (!res.ok) {
-      throw new Error(`Gemini OCR Error: ${res.statusText}`);
-    }
-
-    const json = await res.json() as any;
-    return json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    const { json } = await postGemini(apiKey, payload, { label: 'Gemini OCR', timeoutMs: 60_000 });
+    return geminiText(json);
   }
 
   private async callOpenAIOCR(apiKey: string, base64: string, mime: string, prompt: string): Promise<string> {
