@@ -216,7 +216,8 @@
     "package:vsix": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package-vsix.ps1",
     "package:vsix:install-smoke": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/smoke-vsix-install.ps1",
     "release:clean-workspace-smoke": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/clean-workspace-smoke.ps1",
-    "provider:smoke:local": "npm run compile && node scripts/run-local-provider-smoke.cjs"
+    "provider:smoke:local": "npm run compile && node scripts/run-local-provider-smoke.cjs",
+    "benchmark:flux": "npm run compile && node scripts/benchmark-flux-klein.cjs"
   },
   "dependencies": {
     "sharp": "^0.35.5"

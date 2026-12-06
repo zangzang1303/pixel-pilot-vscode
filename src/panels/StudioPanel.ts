@@ -185,13 +185,18 @@ export class StudioPanel {
       }
 
       case 'getApiKeyStatus': {
-        const apiKey = await SecretManager.getInstance().getApiKey();
-        const masked = await SecretManager.getInstance().getMaskedApiKey();
+        const secrets = SecretManager.getInstance();
+        const apiKey = await secrets.getApiKey();
+        const masked = await secrets.getMaskedApiKey();
+        const llmProvider = await secrets.getLlmProvider();
+        const hasLlmKey = llmProvider === 'ollama' || Boolean((await secrets.getLLMKey()).trim());
         this.sendMessage({
           command: 'apiKeyStatus',
           type: 'apiKeyStatus',
           hasApiKey: !!apiKey,
-          apiKeyMasked: masked
+          apiKeyMasked: masked,
+          llmProvider,
+          hasLlmKey: llmProvider !== 'local' && hasLlmKey
         });
         break;
       }
@@ -277,6 +282,9 @@ export class StudioPanel {
       case 'cancelRun':
       case 'confirmationResponse':
       case 'openApiKeyPrompt':
+      case 'diagnoseSetup':
+      case 'batchProcessFolder':
+      case 'detectRegions':
       case 'rollbackNode':
       case 'insertSnippet': {
         await this._copilot.handleStudioMessage(message);

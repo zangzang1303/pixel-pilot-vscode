@@ -1,0 +1,133 @@
+{
+  "model": "bfl:flux@3-image-klein",
+  "budgetUsd": 0.1,
+  "spentUsd": 0.0561,
+  "results": [
+    {
+      "name": "scene-livingRoom",
+      "kind": "generate",
+      "latencyMs": 8174,
+      "costUsd": 0.0024,
+      "size": "1024x768"
+    },
+    {
+      "name": "scene-portrait",
+      "kind": "generate",
+      "latencyMs": 5481,
+      "costUsd": 0.0024,
+      "size": "768x1024"
+    },
+    {
+      "name": "01-doi-mau",
+      "kind": "edit",
+      "modes": "edit",
+      "regions": 1,
+      "inputSize": "1024x768",
+      "success": true,
+      "latencyMs": 11502,
+      "wallMs": 13844,
+      "costUsd": 0.0036,
+      "costStatus": "actual",
+      "outputSize": "1024x768",
+      "sizePreserved": true
+    },
+    {
+      "name": "02-doi-chat-lieu",
+      "kind": "edit",
+      "modes": "edit",
+      "regions": 1,
+      "inputSize": "1024x768",
+      "success": true,
+      "latencyMs": 9025,
+      "wallMs": 10762,
+      "costUsd": 0.0036,
+      "costStatus": "actual",
+      "outputSize": "1024x768",
+      "sizePreserved": true
+    },
+    {
+      "name": "03-nhieu-doi-tuong",
+      "kind": "edit",
+      "modes": "edit+edit",
+      "regions": 2,
+      "inputSize": "1024x768",
+      "success": true,
+      "latencyMs": 8744,
+      "wallMs": 10527,
+      "costUsd": 0.0036,
+      "costStatus": "actual",
+      "outputSize": "1024x768",
+      "sizePreserved": true
+    },
+    {
+      "name": "04-di-chuyen",
+      "kind": "edit",
+      "modes": "move",
+      "regions": 1,
+      "inputSize": "1024x768",
+      "success": true,
+      "latencyMs": 8828,
+      "wallMs": 10389,
+      "costUsd": 0.0036,
+      "costStatus": "actual",
+      "outputSize": "1024x768",
+      "sizePreserved": true
+    },
+    {
+      "name": "05-xoa",
+      "kind": "edit",
+      "modes": "remove",
+      "regions": 1,
+      "inputSize": "1024x768",
+      "success": true,
+      "latencyMs": 8649,
+      "wallMs": 10095,
+      "costUsd": 0.0036,
+      "costStatus": "actual",
+      "outputSize": "1024x768",
+      "sizePreserved": true
+    },
+    {
+      "name": "06-ket-hop-3-che-do",
+      "kind": "edit",
+      "modes": "edit+move+remove",
+      "regions": 3,
+      "inputSize": "1024x768",
+      "success": true,
+      "latencyMs": 8552,
+      "wallMs": 10223,
+      "costUsd": 0.0036,
+      "costStatus": "actual",
+      "outputSize": "1024x768",
+      "sizePreserved": true
+    },
+    {
+      "name": "07-trang-phuc-anh-doc",
+      "kind": "edit",
+      "modes": "edit",
+      "regions": 1,
+      "inputSize": "768x1024",
+      "success": true,
+      "latencyMs": 10340,
+      "wallMs": 11884,
+      "costUsd": 0.0036,
+      "costStatus": "actual",
+      "outputSize": "768x1024",
+      "sizePreserved": true
+    },
+    {
+      "name": "08-sat-mep-anh-4k",
+      "kind": "edit",
+      "modes": "edit",
+      "regions": 1,
+      "inputSize": "3840x2880",
+      "success": true,
+      "latencyMs": 47055,
+      "wallMs": 53347,
+      "costUsd": 0.0261,
+      "costStatus": "actual",
+      "outputSize": "3840x2880",
+      "sizePreserved": true
+    }
+  ]
+}

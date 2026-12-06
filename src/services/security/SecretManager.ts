@@ -203,7 +203,12 @@ export class SecretManager {
   public async getLlmProvider(): Promise<'gemini' | 'openai' | 'groq' | 'openrouter' | 'ollama' | 'local'> {
     const prov = await this.secrets.get(SecretManager.LLM_PROVIDER_ID);
     const config = vscode.workspace.getConfiguration('pixelPilot');
-    const selected = prov || config.get<string>('llmProvider') || 'gemini';
+    // The setting defaults to "local". When the user never chose a provider but the workspace
+    // .env carries GEMINI_API_KEY, use Gemini so OCR, image-to-code and Copilot work out of the box.
+    const inspected = typeof config.inspect === 'function' ? config.inspect<string>('llmProvider') : undefined;
+    const explicit = inspected?.workspaceFolderValue ?? inspected?.workspaceValue ?? inspected?.globalValue;
+    const implicitGemini = !prov && !explicit && inspected !== undefined && Boolean(this.getEnvKey('GEMINI_API_KEY'));
+    const selected = prov || (implicitGemini ? 'gemini' : config.get<string>('llmProvider')) || 'gemini';
     return ['gemini', 'openai', 'groq', 'openrouter', 'ollama', 'local'].includes(selected)
       ? selected as 'gemini' | 'openai' | 'groq' | 'openrouter' | 'ollama' | 'local'
       : 'local';

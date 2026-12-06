@@ -141,6 +141,48 @@ export class FileSystemUtils {
   }
 
   /**
+   * Write a set of files (with sub-folders) into a fresh folder under assets/. On failure every
+   * file written so far and the folder are removed, so a partial bundle is never left behind.
+   */
+  public static async saveFileBundle(
+    files: ReadonlyArray<{ path: string; buffer: Buffer | Uint8Array }>,
+    bundleName = 'pixel_pilot_bundle'
+  ): Promise<{ directory: vscode.Uri; relativeDirectory: string; files: string[] }> {
+    for (const file of files) {
+      if (!file.path || file.path.startsWith('/') || file.path.split(/[\\/]/).some(part => part === '..' || part === '')) {
+        throw new Error(`Unsafe bundle path: ${file.path}`);
+      }
+    }
+    const workspaceFolder = vscode.workspace.workspaceFolders?.[0];
+    const root = workspaceFolder?.uri || vscode.Uri.file(process.cwd());
+    const safeName = bundleName.replace(/[^a-zA-Z0-9_-]/g, '_') || 'pixel_pilot_bundle';
+    const assetsDir = vscode.Uri.joinPath(root, 'assets');
+    await vscode.workspace.fs.createDirectory(assetsDir);
+    const reserved = await this.reserveUnusedPath(assetsDir, safeName, false);
+    const written: string[] = [];
+    let created = false;
+    try {
+      await vscode.workspace.fs.createDirectory(reserved.uri);
+      created = true;
+      for (const file of files) {
+        const segments = file.path.split('/');
+        if (segments.length > 1) await vscode.workspace.fs.createDirectory(vscode.Uri.joinPath(reserved.uri, ...segments.slice(0, -1)));
+        await vscode.workspace.fs.writeFile(vscode.Uri.joinPath(reserved.uri, ...segments), new Uint8Array(file.buffer));
+        written.push(file.path);
+      }
+    } catch (error) {
+      if (created) {
+        try { await vscode.workspace.fs.delete(reserved.uri, { recursive: true, useTrash: false }); }
+        catch { /* Preserve the original export error. */ }
+      }
+      throw error;
+    } finally {
+      reserved.release();
+    }
+    return { directory: reserved.uri, relativeDirectory: `./assets/${reserved.name}`, files: written };
+  }
+
+  /**
    * Automatically insert an image snippet into the active editor at the current cursor position.
    * Markdown -> ![alt_text](./assets/filename.png)
    * HTML/TSX/JSX -> <img src="./assets/filename.png" />

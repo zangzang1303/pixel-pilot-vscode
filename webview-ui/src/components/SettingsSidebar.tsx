@@ -44,6 +44,15 @@ export interface GenerationSettings {
   cfgScale: number;
   seed: number;
   randomSeed: boolean;
+  /** local = InvokeAI/ComfyUI on this machine; cloud = Runware FLUX.1 schnell. */
+  engine: 'local' | 'cloud';
+}
+
+export interface LastGenerationInfo {
+  model?: string;
+  latencyMs?: number;
+  costUsd?: number;
+  seed?: number;
 }
 
 export type StudioTab = 'generate' | 'edit' | 'dev' | 'chat';
@@ -84,6 +93,10 @@ interface SettingsSidebarProps {
   // API Key Status
   hasApiKey?: boolean;
   apiKeyMasked?: string;
+  lastGeneration?: LastGenerationInfo | null;
+  /** Vision LLM used by OCR, image-to-code and Copilot. */
+  llmStatus?: { provider: string; hasKey: boolean };
+  onBatchFolder?: () => void;
 }
 
 const RESOLUTION_PRESETS = [
@@ -93,6 +106,42 @@ const RESOLUTION_PRESETS = [
   { label: '4:3 Landscape (768x512)', width: 768, height: 512 },
   { label: '16:9 Banner (1024x576)', width: 1024, height: 576 },
 ];
+
+type BadgeTone = 'model' | 'cloud' | 'basic' | 'warn';
+interface ToolBadge { text: string; tone: BadgeTone }
+
+const BADGE_CLASS: Record<BadgeTone, string> = {
+  model: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+  cloud: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
+  basic: 'bg-slate-700/40 text-slate-300 border-slate-600/60',
+  warn: 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+};
+
+const modeBadge = (mode: 'model' | 'cloud' | 'basic'): ToolBadge =>
+  mode === 'model' ? { text: 'Model', tone: 'model' } : mode === 'cloud' ? { text: 'Cloud', tone: 'cloud' } : { text: 'Cơ bản', tone: 'basic' };
+
+/** Collapsible tool section; keeps the long tool list scannable in a narrow sidebar. */
+const ToolGroup: React.FC<{ title: string; icon: React.ReactNode; defaultOpen?: boolean; children: React.ReactNode }> = ({ title, icon, defaultOpen = false, children }) => {
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <section className="rounded-xl border border-slate-800 bg-slate-950/70">
+      <button type="button" onClick={() => setOpen(value => !value)} aria-expanded={open}
+        className="w-full flex items-center gap-1.5 px-2.5 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-900/60 rounded-xl">
+        {icon}<span>{title}</span><span className="ml-auto text-slate-500 text-[10px]">{open ? '▾' : '▸'}</span>
+      </button>
+      {open && <div className="flex flex-col gap-1 px-1.5 pb-2">{children}</div>}
+    </section>
+  );
+};
+
+/** One-line tool button with a mode badge (what will run with the current setup). */
+const ToolRow: React.FC<{ label: string; hint: string; badge: ToolBadge; disabled: boolean; onClick: () => void }> = ({ label, hint, badge, disabled, onClick }) => (
+  <button type="button" onClick={onClick} disabled={disabled} title={hint}
+    className="w-full flex items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-slate-800/70 disabled:opacity-50 disabled:hover:bg-transparent">
+    <span className="min-w-0 text-[11px] font-medium text-slate-200 truncate">{label}</span>
+    <span className={`ml-auto shrink-0 rounded border px-1.5 py-px text-[9px] font-semibold ${BADGE_CLASS[badge.tone]}`}>{badge.text}</span>
+  </button>
+);
 
 export const SettingsSidebar: React.FC<SettingsSidebarProps> = ({
   isOnline,
@@ -126,8 +175,27 @@ export const SettingsSidebar: React.FC<SettingsSidebarProps> = ({
   onRenameSession,
   onDeleteSession,
   hasApiKey,
-  apiKeyMasked
+  apiKeyMasked,
+  lastGeneration,
+  llmStatus = { provider: 'local', hasKey: false },
+  onBatchFolder
 }) => {
+  const visionReady = (llmStatus.provider === 'gemini' || llmStatus.provider === 'openai') && llmStatus.hasKey;
+  const visionBadge: ToolBadge = visionReady
+    ? { text: llmStatus.provider === 'gemini' ? 'Gemini' : 'OpenAI', tone: 'cloud' }
+    : { text: 'Cần key Gemini', tone: 'warn' };
+  const [codeFramework, setCodeFramework] = useState('react-tailwind');
+  const [compressFormat, setCompressFormat] = useState('webp');
+  const [compressQuality, setCompressQuality] = useState(80);
+  const [compressMaxWidth, setCompressMaxWidth] = useState(0);
+  const [iconPlatform, setIconPlatform] = useState('web');
+  const cloud = settings.engine === 'cloud';
+  const toolDisabled = isProcessingAction || !hasActiveImage;
+  const localReady = isOnline || comfyOnline;
+  const canGenerate = cloud ? Boolean(hasApiKey) : localReady;
+  const generateBlockedReason = cloud
+    ? (hasApiKey ? '' : 'Cần Runware API key để sinh ảnh trên cloud.')
+    : (localReady ? '' : 'Chưa có server local (InvokeAI/ComfyUI). Bật server hoặc chọn Cloud.');
   const [recolorSubject, setRecolorSubject] = useState('hair');
   const [recolorColor, setRecolorColor] = useState('cyan');
   const [selectedStyle, setSelectedStyle] = useState('anime');
@@ -140,7 +208,7 @@ export const SettingsSidebar: React.FC<SettingsSidebarProps> = ({
   };
 
   return (
-    <aside className="w-84 h-full flex flex-col bg-slate-900 border-r border-slate-800 text-slate-200 select-none">
+    <aside className="w-[21rem] shrink-0 overflow-hidden h-full flex flex-col bg-slate-900 border-r border-slate-800 text-slate-200 select-none">
       {/* Studio Brand Header */}
       <div className="p-3 border-b border-slate-800 flex items-center justify-between bg-slate-950/40">
         <div className="flex items-center gap-2">
@@ -273,8 +341,31 @@ export const SettingsSidebar: React.FC<SettingsSidebarProps> = ({
         {/* ========================================================================= */}
         {activeTab === 'generate' && (
           <div className="flex flex-col gap-4 animate-in fade-in duration-200">
-            {/* Model Selection */}
+            {/* Engine */}
             <div className="flex flex-col gap-1.5">
+              <span className="text-xs font-semibold text-slate-300">Engine</span>
+              <div role="radiogroup" aria-label="Engine sinh ảnh" className="grid grid-cols-2 gap-1.5">
+                {([
+                  ['local', 'Local', isOnline ? 'InvokeAI sẵn sàng' : comfyOnline ? 'ComfyUI sẵn sàng' : 'Chưa bật server', localReady],
+                  ['cloud', 'Cloud · Runware', hasApiKey ? 'FLUX.1 schnell ≈ $0.001/ảnh' : 'Chưa có API key', Boolean(hasApiKey)]
+                ] as const).map(([value, label, status, ready]) => (
+                  <button key={value} type="button" role="radio" aria-checked={settings.engine === value}
+                    onClick={() => setSettings(prev => ({ ...prev, engine: value, steps: value === 'cloud' ? 4 : Math.max(prev.steps, 20) }))}
+                    className={`px-2 py-1.5 rounded-lg border text-left transition-all ${settings.engine === value ? 'bg-indigo-600/20 border-indigo-500 text-indigo-100' : 'bg-slate-950 border-slate-800 text-slate-400 hover:bg-slate-800'}`}>
+                    <span className="block text-[11px] font-semibold">{label}</span>
+                    <span className="flex items-center gap-1 text-[10px]">
+                      <span className={`w-1.5 h-1.5 rounded-full ${ready ? 'bg-emerald-400' : 'bg-slate-600'}`} />{status}
+                    </span>
+                  </button>
+                ))}
+              </div>
+              {!cloud && !isOnline && comfyOnline && (
+                <p className="text-[10px] text-slate-500">ComfyUI local dùng SD 1.5 (tối ưu 512px). Cần ảnh lớn hoặc nhanh hơn thì chọn Cloud.</p>
+              )}
+            </div>
+
+            {/* Model Selection */}
+            {!cloud && <div className="flex flex-col gap-1.5">
               <div className="flex items-center justify-between text-xs font-semibold text-slate-300">
                 <span className="flex items-center gap-1.5">
                   <Layers className="w-3.5 h-3.5 text-indigo-400" />
@@ -304,7 +395,7 @@ export const SettingsSidebar: React.FC<SettingsSidebarProps> = ({
                   <option value="">{comfyOnline ? 'Stable Diffusion 1.5 (ComfyUI, tối đa 512px)' : 'Không tìm thấy model (Bật ComfyUI hoặc InvokeAI)'}</option>
                 )}
               </select>
-            </div>
+            </div>}
 
             {/* Dimension Selection */}
             <div className="flex flex-col gap-1.5">
@@ -338,15 +429,15 @@ export const SettingsSidebar: React.FC<SettingsSidebarProps> = ({
                 </div>
                 <input
                   type="range"
-                  min="10"
-                  max="50"
+                  min={cloud ? 1 : 10}
+                  max={cloud ? 8 : 50}
                   value={settings.steps}
                   onChange={(e) => setSettings((prev) => ({ ...prev, steps: Number(e.target.value) }))}
                   className="accent-indigo-500 cursor-pointer h-1.5 bg-slate-800 rounded-lg"
                 />
               </div>
 
-              <div className="flex flex-col gap-1">
+              {!cloud && <div className="flex flex-col gap-1">
                 <div className="flex justify-between text-xs text-slate-300">
                   <span>CFG Scale</span>
                   <span className="font-mono text-indigo-400">{settings.cfgScale}</span>
@@ -360,15 +451,20 @@ export const SettingsSidebar: React.FC<SettingsSidebarProps> = ({
                   onChange={(e) => setSettings((prev) => ({ ...prev, cfgScale: Number(e.target.value) }))}
                   className="accent-indigo-500 cursor-pointer h-1.5 bg-slate-800 rounded-lg"
                 />
-              </div>
+              </div>}
 
-              <div className="flex items-center justify-between text-xs text-slate-300 pt-1">
+              <div className="flex items-center justify-between gap-2 text-xs text-slate-300 pt-1">
                 <span>Seed: <span className="font-mono text-slate-400">{settings.seed}</span></span>
+                <label className="ml-auto flex items-center gap-1 text-[10px] text-slate-400" title="Giữ nguyên seed để sinh lại cùng bố cục khi đổi prompt">
+                  <input type="checkbox" checked={!settings.randomSeed}
+                    onChange={event => setSettings(prev => ({ ...prev, randomSeed: !event.target.checked }))} className="accent-indigo-500" />
+                  Giữ seed
+                </label>
                 <button
                   onClick={randomizeSeed}
                   className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px] transition-colors"
                 >
-                  Random Seed
+                  Random
                 </button>
               </div>
             </div>
@@ -376,12 +472,36 @@ export const SettingsSidebar: React.FC<SettingsSidebarProps> = ({
             {/* Action Buttons */}
             <button
               onClick={onGenerate}
-              disabled={isGenerating || !(isOnline || comfyOnline)}
+              disabled={isGenerating || !canGenerate}
+              title={generateBlockedReason || undefined}
               className="w-full py-2.5 rounded-xl bg-gradient-to-r from-indigo-500 via-indigo-600 to-cyan-500 hover:from-indigo-600 hover:to-cyan-600 font-semibold text-xs text-white shadow-lg shadow-indigo-500/25 disabled:opacity-50 flex items-center justify-center gap-2 transition-all active:scale-[0.98]"
             >
               <Sparkles className="w-4 h-4" />
-              {isGenerating ? 'Đang sinh ảnh GPU...' : 'Sinh ảnh mới (Generate)'}
+              {isGenerating ? (cloud ? 'Đang sinh ảnh trên Runware...' : 'Đang sinh ảnh GPU...') : cloud ? 'Sinh ảnh trên cloud' : 'Sinh ảnh mới (Generate)'}
             </button>
+            {generateBlockedReason && !isGenerating && (
+              <p className="text-[10px] text-amber-300/90 -mt-2">{generateBlockedReason}</p>
+            )}
+            {lastGeneration && !isGenerating && (
+              <div aria-label="Kết quả sinh ảnh gần nhất" className="rounded-xl border border-slate-800 bg-slate-950/60 p-2.5 text-[11px] text-slate-400 flex flex-col gap-1.5">
+                <span className="text-slate-300 font-semibold truncate" title={lastGeneration.model}>{lastGeneration.model || 'Ảnh vừa sinh'}</span>
+                <span className="font-mono">
+                  {lastGeneration.latencyMs !== undefined ? `${(lastGeneration.latencyMs / 1000).toFixed(1)}s` : ''}
+                  {lastGeneration.costUsd !== undefined ? ` · $${lastGeneration.costUsd.toFixed(4)}` : ''}
+                  {lastGeneration.seed !== undefined ? ` · seed ${lastGeneration.seed}` : ''}
+                </span>
+                <div className="flex gap-1.5">
+                  {lastGeneration.seed !== undefined && (
+                    <button type="button" onClick={() => setSettings(prev => ({ ...prev, seed: lastGeneration.seed!, randomSeed: false }))}
+                      className="flex-1 rounded-lg border border-slate-700 px-2 py-1 hover:bg-slate-800 text-slate-300">Dùng lại seed</button>
+                  )}
+                  {hasActiveImage && (
+                    <button type="button" onClick={() => setActiveTab('edit')}
+                      className="flex-1 rounded-lg bg-purple-600/80 hover:bg-purple-500 px-2 py-1 text-white font-semibold">Chỉnh sửa ảnh này →</button>
+                  )}
+                </div>
+              </div>
+            )}
             {isGenerating && supportsGenerationCancellation && (
               <button
                 onClick={onCancelGeneration}
@@ -398,231 +518,97 @@ export const SettingsSidebar: React.FC<SettingsSidebarProps> = ({
         {/* TAB 2: CHỈNH SỬA AI (AI EDIT STUDIO)                                     */}
         {/* ========================================================================= */}
         {activeTab === 'edit' && (
-          <div className="flex flex-col gap-3 animate-in fade-in duration-200">
-            <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-              Công cụ chỉnh sửa ảnh
-            </span>
-
-            {/* Tách nền theo provider khả dụng */}
-            <button
-              onClick={() => onApplyAction('removeBackground')}
-              disabled={isProcessingAction || !hasActiveImage}
-              className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 hover:border-purple-500/50 hover:bg-purple-950/20 flex items-center gap-3 transition-all text-left disabled:opacity-50 group"
-            >
-              <div className="w-8 h-8 rounded-lg bg-rose-500/10 text-rose-400 flex items-center justify-center group-hover:scale-105 transition-transform">
-                <Scissors className="w-4 h-4" />
-              </div>
-              <div>
-                <p className="text-xs font-semibold text-slate-200 group-hover:text-purple-300">Tách nền</p>
-                <p className="text-[10px] text-slate-400">Model nếu sẵn có; nếu không dùng cách tách màu cơ bản</p>
-              </div>
-            </button>
-
-            {/* Phóng to 2x & 4x */}
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                onClick={() => onApplyAction('upscale', { factor: 2 })}
-                disabled={isProcessingAction || !hasActiveImage}
-                className="p-2 rounded-xl bg-slate-950 border border-slate-800 hover:border-indigo-500/50 hover:bg-indigo-950/20 flex flex-col items-center gap-1.5 transition-all text-center disabled:opacity-50"
-              >
-                <ZoomIn className="w-4 h-4 text-indigo-400" />
-                <span className="text-xs font-semibold text-slate-200">Phóng to 2x</span>
-                <span className="text-[9px] text-slate-400">Model hoặc Sharp</span>
-              </button>
-
-              <button
-                onClick={() => onApplyAction('upscale', { factor: 4 })}
-                disabled={isProcessingAction || !hasActiveImage}
-                className="p-2 rounded-xl bg-slate-950 border border-slate-800 hover:border-cyan-500/50 hover:bg-cyan-950/20 flex flex-col items-center gap-1.5 transition-all text-center disabled:opacity-50"
-              >
-                <Zap className="w-4 h-4 text-cyan-400" />
-                <span className="text-xs font-semibold text-slate-200">Phóng to 4x</span>
-                <span className="text-[9px] text-slate-400">Model hoặc Sharp</span>
-              </button>
+          <div className="flex flex-col gap-2 animate-in fade-in duration-200">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Công cụ chỉnh sửa ảnh</span>
+              <span className="text-[9px] text-slate-500" title="Huy hiệu cho biết công cụ dự kiến chạy bằng gì với cấu hình hiện tại. Kết quả thật luôn ghi rõ trong lịch sử.">
+                ComfyUI {comfyOnline ? '●' : '○'} · Runware {hasApiKey ? '●' : '○'}
+              </span>
             </div>
+            {!hasActiveImage && (
+              <button type="button" onClick={onOpenImage}
+                className="rounded-lg border border-dashed border-slate-700 px-3 py-2 text-[11px] text-slate-400 hover:bg-slate-900 hover:text-slate-200">
+                Mở một ảnh để bắt đầu chỉnh sửa
+              </button>
+            )}
 
-            {/* Tăng nét và tương phản */}
-            <button
-              onClick={() => onApplyAction('enhance', { type: 'clarity' })}
-              disabled={isProcessingAction || !hasActiveImage}
-              className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 hover:border-emerald-500/50 hover:bg-emerald-950/20 flex items-center gap-3 transition-all text-left disabled:opacity-50 group"
-            >
-              <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center group-hover:scale-105 transition-transform">
-                <Sparkles className="w-4 h-4" />
-              </div>
-              <div>
-                <p className="text-xs font-semibold text-slate-200 group-hover:text-emerald-300">Tăng nét & tương phản</p>
-                <p className="text-[10px] text-slate-400">Runware nếu sẵn có; nếu không dùng bộ lọc Sharp</p>
-              </div>
-            </button>
+            <ToolGroup title="Cơ bản" icon={<Scissors className="w-3.5 h-3.5 text-rose-400" />} defaultOpen>
+              <ToolRow label="Tách nền" hint="BiRefNet/RMBG khi có model; nếu không tách màu nền" badge={modeBadge(comfyOnline ? 'model' : hasApiKey ? 'cloud' : 'basic')}
+                disabled={toolDisabled} onClick={() => onApplyAction('removeBackground')} />
+              <ToolRow label="Phóng to 2x" hint="Model hoặc Lanczos3 + làm nét" badge={modeBadge(comfyOnline ? 'model' : hasApiKey ? 'cloud' : 'basic')}
+                disabled={toolDisabled} onClick={() => onApplyAction('upscale', { factor: 2 })} />
+              <ToolRow label="Phóng to 4x" hint="Model hoặc Lanczos3 + làm nét" badge={modeBadge(comfyOnline ? 'model' : hasApiKey ? 'cloud' : 'basic')}
+                disabled={toolDisabled} onClick={() => onApplyAction('upscale', { factor: 4 })} />
+              <ToolRow label="Tăng nét & tương phản" hint="Runware nếu có key; nếu không bộ lọc Sharp" badge={modeBadge(hasApiKey ? 'cloud' : 'basic')}
+                disabled={toolDisabled} onClick={() => onApplyAction('enhance', { type: 'clarity' })} />
+            </ToolGroup>
 
-            {/* Đổi màu chọn lọc (Recolor) */}
-            <div className="p-3 bg-slate-950 rounded-xl border border-slate-800 flex flex-col gap-2">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-300">
-                <Palette className="w-3.5 h-3.5 text-pink-400" />
-                <span>Đổi màu chọn lọc (cần ONNX và ComfyUI)</span>
-              </div>
-              <div className="grid grid-cols-2 gap-2 text-xs">
-                <select
-                  value={recolorSubject}
-                  onChange={(e) => setRecolorSubject(e.target.value)}
-                  className="bg-slate-900 border border-slate-700 rounded-lg p-1.5 text-[11px] text-slate-200"
-                >
+            <ToolGroup title="Vùng chọn" icon={<Paintbrush className="w-3.5 h-3.5 text-violet-400" />} defaultOpen>
+              <p className="text-[10px] leading-4 text-slate-400 px-1">
+                Trên Canvas: <b className="text-slate-300">Brush (B)</b> tô mask rồi bấm Inpaint để xoá/sửa vùng;
+                {' '}<b className="text-slate-300">FLUX.3 Box (X)</b> khoanh tối đa 5 vùng để sửa, di chuyển hoặc xoá đối tượng
+                — gõ tên đối tượng để Gemini tự khoanh vùng. Khoảng 10 giây, khoảng $0.004 một lần với ảnh 1024px; nếu Runware chặn FLUX.3 thì dùng nút Inpaint.
+              </p>
+            </ToolGroup>
+
+            <ToolGroup title="Màu & phong cách" icon={<Palette className="w-3.5 h-3.5 text-pink-400" />}>
+              <div className="flex items-center gap-1.5 px-1">
+                <select aria-label="Vùng đổi màu" value={recolorSubject} onChange={(e) => setRecolorSubject(e.target.value)}
+                  className="flex-1 min-w-0 bg-slate-900 border border-slate-700 rounded-lg p-1 text-[11px] text-slate-200">
                   <option value="clothes">Trang phục</option>
                   <option value="hair">Mái tóc</option>
                   <option value="background">Phông nền</option>
                   <option value="object">Chi tiết vật thể</option>
                 </select>
-                <select
-                  value={recolorColor}
-                  onChange={(e) => setRecolorColor(e.target.value)}
-                  className="bg-slate-900 border border-slate-700 rounded-lg p-1.5 text-[11px] text-slate-200"
-                >
-                  <option value="purple">Tím Khói</option>
-                  <option value="cyan">Xanh Da Trời (Cyan)</option>
-                  <option value="blonde">Vàng Bạch Kim</option>
-                  <option value="red">Đỏ Ruby</option>
-                  <option value="green">Xanh Ngọc</option>
-                  <option value="black">Đen Tuyền</option>
+                <select aria-label="Màu mới" value={recolorColor} onChange={(e) => setRecolorColor(e.target.value)}
+                  className="flex-1 min-w-0 bg-slate-900 border border-slate-700 rounded-lg p-1 text-[11px] text-slate-200">
+                  <option value="purple">Tím khói</option>
+                  <option value="cyan">Xanh da trời</option>
+                  <option value="blonde">Vàng bạch kim</option>
+                  <option value="red">Đỏ ruby</option>
+                  <option value="green">Xanh ngọc</option>
+                  <option value="black">Đen tuyền</option>
                 </select>
               </div>
-              <button
-                onClick={() => onApplyAction('recolor', { subject: recolorSubject, color: recolorColor })}
-                disabled={isProcessingAction || !hasActiveImage}
-                className="w-full py-1.5 bg-pink-600/30 hover:bg-pink-600/40 text-pink-300 border border-pink-500/40 rounded-lg text-xs font-medium transition-colors disabled:opacity-50"
-              >
-                Thực hiện đổi màu
-              </button>
-            </div>
-
-            {/* Tiền xử lý ControlNet & Trích xuất (Preprocess / Edge / Lineart / Depth / Mask) */}
-            <div className="p-3 bg-slate-950 rounded-xl border border-slate-800 flex flex-col gap-2">
-              <span className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
-                <Scan className="w-3.5 h-3.5 text-cyan-400" />
-                Dò biên, độ sâu và mặt nạ
-              </span>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  onClick={() => onApplyAction('canny')}
-                  disabled={isProcessingAction || !hasActiveImage}
-                  className="p-2 rounded-lg bg-slate-900 hover:bg-slate-850 border border-slate-700/80 hover:border-cyan-500/50 text-left transition-all disabled:opacity-50"
-                >
-                  <span className="text-[11px] font-semibold text-cyan-300 block">Dò biên</span>
-                  <span className="text-[9px] text-slate-400">ComfyUI Canny / Sobel cơ bản</span>
-                </button>
-
-                <button
-                  onClick={() => onApplyAction('lineart')}
-                  disabled={isProcessingAction || !hasActiveImage}
-                  className="p-2 rounded-lg bg-slate-900 hover:bg-slate-850 border border-slate-700/80 hover:border-indigo-500/50 text-left transition-all disabled:opacity-50"
-                >
-                  <span className="text-[11px] font-semibold text-indigo-300 block">Nét vẽ Lineart</span>
-                  <span className="text-[9px] text-slate-400">Line Extraction</span>
-                </button>
-
-                <button
-                  onClick={() => onApplyAction('depth')}
-                  disabled={isProcessingAction || !hasActiveImage}
-                  className="p-2 rounded-lg bg-slate-900 hover:bg-slate-850 border border-slate-700/80 hover:border-emerald-500/50 text-left transition-all disabled:opacity-50"
-                >
-                  <span className="text-[11px] font-semibold text-emerald-300 block">Ảnh độ sâu</span>
-                  <span className="text-[9px] text-slate-400">Model / ước lượng độ sáng</span>
-                </button>
-
-                <button
-                  onClick={() => onApplyAction('mask')}
-                  disabled={isProcessingAction || !hasActiveImage}
-                  className="p-2 rounded-lg bg-slate-900 hover:bg-slate-850 border border-slate-700/80 hover:border-amber-500/50 text-left transition-all disabled:opacity-50"
-                >
-                  <span className="text-[11px] font-semibold text-amber-300 block">Mặt nạ nhị phân</span>
-                  <span className="text-[9px] text-slate-400">Model / tách màu cơ bản</span>
-                </button>
+              <ToolRow label="Đổi màu chọn lọc" hint="Cần Python ONNX + ComfyUI để tách đúng vùng" badge={comfyOnline ? modeBadge('model') : { text: 'Cần ComfyUI', tone: 'warn' }}
+                disabled={toolDisabled} onClick={() => onApplyAction('recolor', { subject: recolorSubject, color: recolorColor })} />
+              <div className="flex items-center gap-1.5 px-1 pt-1">
+                <select aria-label="Phong cách" value={selectedStyle} onChange={(e) => setSelectedStyle(e.target.value)}
+                  className="flex-1 min-w-0 bg-slate-900 border border-slate-700 rounded-lg p-1 text-[11px] text-slate-200">
+                  <option value="anime">Minh họa anime</option>
+                  <option value="pixar">Hoạt hình 3D</option>
+                  <option value="cyberpunk">Cyberpunk neon</option>
+                  <option value="sketch">Phác thảo bút chì</option>
+                  <option value="pixel">Pixel art 16-bit</option>
+                </select>
               </div>
-            </div>
+              <ToolRow label="Chuyển phong cách" hint="Diffusion img2img khi có model; nếu không bộ lọc màu" badge={modeBadge(comfyOnline ? 'model' : 'basic')}
+                disabled={toolDisabled} onClick={() => onApplyAction('styleTransfer', { style: selectedStyle })} />
+              <div className="grid grid-cols-3 gap-1 px-1 pt-1">
+                {([['all', '4 hướng'], ['horizontal', 'Ngang'], ['vertical', 'Dọc']] as const).map(([direction, label]) => (
+                  <button key={direction} type="button" onClick={() => onApplyAction('extend', { direction })} disabled={toolDisabled}
+                    title={comfyOnline ? 'Mở rộng khung bằng outpaint model' : 'Mở rộng khung bằng viền màu (cơ bản)'}
+                    className="py-1 rounded-md bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[10px] text-slate-200 disabled:opacity-50">
+                    Mở rộng {label}
+                  </button>
+                ))}
+              </div>
+            </ToolGroup>
 
-            {/* Mở rộng khung hình (Extend / Outpaint) */}
-            <div className="p-3 bg-slate-950 rounded-xl border border-slate-800 flex flex-col gap-2">
-              <span className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
-                <Maximize2 className="w-3.5 h-3.5 text-blue-400" />
-                Mở rộng khung (model hoặc viền màu)
-              </span>
-              <div className="grid grid-cols-3 gap-1.5">
-                <button
-                  onClick={() => onApplyAction('extend', { direction: 'all' })}
-                  disabled={isProcessingAction || !hasActiveImage}
-                  className="py-1.5 px-2 bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-lg text-[10px] font-medium text-slate-200 transition-colors disabled:opacity-50 text-center"
-                >
-                  4 Hướng đều
-                </button>
-                <button
-                  onClick={() => onApplyAction('extend', { direction: 'horizontal' })}
-                  disabled={isProcessingAction || !hasActiveImage}
-                  className="py-1.5 px-2 bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-lg text-[10px] font-medium text-slate-200 transition-colors disabled:opacity-50 text-center"
-                >
-                  Mở rộng ngang
-                </button>
-                <button
-                  onClick={() => onApplyAction('extend', { direction: 'vertical' })}
-                  disabled={isProcessingAction || !hasActiveImage}
-                  className="py-1.5 px-2 bg-slate-900 hover:bg-slate-800 border border-slate-700 rounded-lg text-[10px] font-medium text-slate-200 transition-colors disabled:opacity-50 text-center"
-                >
-                  Mở rộng dọc
-                </button>
-              </div>
-            </div>
-
-            {/* Caption model hoặc metadata */}
-            <button
-              onClick={() => onApplyAction('caption')}
-              disabled={isProcessingAction || !hasActiveImage}
-              className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 hover:border-teal-500/50 hover:bg-teal-950/20 flex items-center gap-3 transition-all text-left disabled:opacity-50 group"
-            >
-              <div className="w-8 h-8 rounded-lg bg-teal-500/10 text-teal-400 flex items-center justify-center group-hover:scale-105 transition-transform">
-                <Eye className="w-4 h-4" />
-              </div>
-              <div>
-                <p className="text-xs font-semibold text-slate-200 group-hover:text-teal-300">Mô tả ảnh</p>
-                <p className="text-[10px] text-slate-400">Florence-2 nếu có; nếu không chỉ mô tả metadata</p>
-              </div>
-            </button>
-
-            {/* Chuyển phong cách (Style Transfer) */}
-            <div className="p-3 bg-slate-950 rounded-xl border border-slate-800 flex flex-col gap-2">
-              <span className="text-xs font-semibold text-slate-300">Chuyển phong cách nghệ thuật</span>
-              <select
-                value={selectedStyle}
-                onChange={(e) => setSelectedStyle(e.target.value)}
-                className="bg-slate-900 border border-slate-700 rounded-lg p-1.5 text-[11px] text-slate-200"
-              >
-                <option value="anime">Minh họa anime</option>
-                <option value="pixar">Hoạt hình 3D</option>
-                <option value="cyberpunk">Cyberpunk Neon</option>
-                <option value="sketch">Phác thảo bút chì</option>
-                <option value="pixel">Pixel Art 16-bit</option>
-              </select>
-              <button
-                onClick={() => onApplyAction('styleTransfer', { style: selectedStyle })}
-                disabled={isProcessingAction || !hasActiveImage}
-                className="w-full py-1.5 bg-indigo-600/30 hover:bg-indigo-600/40 text-indigo-300 border border-indigo-500/40 rounded-lg text-xs font-medium transition-colors disabled:opacity-50"
-              >
-                Áp dụng phong cách
-              </button>
-            </div>
-
-            {/* Vectorize SVG */}
-            <button
-              onClick={() => onApplyAction('vectorize')}
-              disabled={isProcessingAction || !hasActiveImage}
-              className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 hover:border-yellow-500/50 hover:bg-yellow-950/20 flex items-center gap-3 transition-all text-left disabled:opacity-50 group"
-            >
-              <div className="w-8 h-8 rounded-lg bg-yellow-500/10 text-yellow-400 flex items-center justify-center group-hover:scale-105 transition-transform">
-                <FileCode className="w-4 h-4" />
-              </div>
-              <div>
-                <p className="text-xs font-semibold text-slate-200 group-hover:text-yellow-300">Tạo SVG từ ảnh</p>
-                <p className="text-[10px] text-slate-400">Lượng tử hóa ảnh; chưa phải tracing đường nét</p>
-              </div>
-            </button>
+            <ToolGroup title="Phân tích & chuyển đổi" icon={<Scan className="w-3.5 h-3.5 text-cyan-400" />}>
+              <ToolRow label="Dò biên" hint="ComfyUI Canny hoặc Sobel" badge={modeBadge(comfyOnline ? 'model' : 'basic')}
+                disabled={toolDisabled} onClick={() => onApplyAction('canny')} />
+              <ToolRow label="Nét vẽ lineart" hint="Trích xuất đường nét" badge={modeBadge(comfyOnline ? 'model' : 'basic')}
+                disabled={toolDisabled} onClick={() => onApplyAction('lineart')} />
+              <ToolRow label="Ảnh độ sâu" hint="Depth model hoặc ước lượng theo độ sáng" badge={modeBadge(comfyOnline ? 'model' : 'basic')}
+                disabled={toolDisabled} onClick={() => onApplyAction('depth')} />
+              <ToolRow label="Mặt nạ chủ thể" hint="Model tách nền hoặc tách màu" badge={modeBadge(comfyOnline ? 'model' : 'basic')}
+                disabled={toolDisabled} onClick={() => onApplyAction('mask')} />
+              <ToolRow label="Mô tả ảnh" hint="Florence-2 khi có; nếu không chỉ đọc metadata" badge={comfyOnline ? modeBadge('model') : { text: 'Metadata', tone: 'basic' }}
+                disabled={toolDisabled} onClick={() => onApplyAction('caption')} />
+              <ToolRow label="Tạo SVG" hint="Lượng tử hoá màu; chưa phải tracing đường nét" badge={modeBadge('basic')}
+                disabled={toolDisabled} onClick={() => onApplyAction('vectorize')} />
+            </ToolGroup>
           </div>
         )}
 
@@ -630,70 +616,83 @@ export const SettingsSidebar: React.FC<SettingsSidebarProps> = ({
         {/* TAB 3: TIỆN ÍCH LẬP TRÌNH (DEV TOOLS)                                    */}
         {/* ========================================================================= */}
         {activeTab === 'dev' && (
-          <div className="flex flex-col gap-3 animate-in fade-in duration-200">
-            <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-              Tiện ích Dev & Web Performance
-            </span>
+          <div className="flex flex-col gap-2 animate-in fade-in duration-200">
+            <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Tiện ích cho lập trình viên</span>
+            {!hasActiveImage && (
+              <button type="button" onClick={onOpenImage}
+                className="rounded-lg border border-dashed border-slate-700 px-3 py-2 text-[11px] text-slate-400 hover:bg-slate-900 hover:text-slate-200">
+                Mở một ảnh để dùng các tiện ích
+              </button>
+            )}
 
-            {/* Image to Code */}
-            <button
-              onClick={() => onApplyAction('imageToCode', { framework: 'react-tailwind' })}
-              disabled={isProcessingAction || !hasActiveImage}
-              className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 hover:border-cyan-500/50 hover:bg-cyan-950/20 flex items-center gap-3 transition-all text-left disabled:opacity-50 group"
-            >
-              <div className="w-8 h-8 rounded-lg bg-cyan-500/10 text-cyan-400 flex items-center justify-center group-hover:scale-105 transition-transform">
-                <Code2 className="w-4 h-4" />
+            <ToolGroup title="Tối ưu ảnh cho web" icon={<FolderArchive className="w-3.5 h-3.5 text-emerald-400" />} defaultOpen>
+              <div className="grid grid-cols-2 gap-1.5 px-1">
+                <select aria-label="Định dạng nén" value={compressFormat} onChange={e => setCompressFormat(e.target.value)}
+                  className="bg-slate-900 border border-slate-700 rounded-lg p-1 text-[11px] text-slate-200">
+                  <option value="webp">WebP</option>
+                  <option value="avif">AVIF</option>
+                  <option value="jpeg">JPEG</option>
+                  <option value="png">PNG</option>
+                </select>
+                <select aria-label="Chiều rộng tối đa" value={compressMaxWidth} onChange={e => setCompressMaxWidth(Number(e.target.value))}
+                  className="bg-slate-900 border border-slate-700 rounded-lg p-1 text-[11px] text-slate-200">
+                  <option value={0}>Giữ kích thước</option>
+                  <option value={1920}>Tối đa 1920px</option>
+                  <option value={1280}>Tối đa 1280px</option>
+                  <option value={800}>Tối đa 800px</option>
+                </select>
               </div>
-              <div>
-                <p className="text-xs font-semibold text-slate-200 group-hover:text-cyan-300">Image to Code</p>
-                <p className="text-[10px] text-slate-400">Chuyển Mockup/UI thành mã React & Tailwind</p>
-              </div>
-            </button>
+              <label className="flex items-center gap-2 px-1 text-[10px] text-slate-400">
+                Chất lượng
+                <input type="range" min={40} max={100} value={compressQuality} onChange={e => setCompressQuality(Number(e.target.value))}
+                  aria-label="Chất lượng nén" className="flex-1 accent-emerald-500 h-1" />
+                <span className="font-mono text-slate-300 w-7 text-right">{compressQuality}</span>
+              </label>
+              <ToolRow label="Nén & lưu vào assets/" hint="Hiện dung lượng trước → sau sau khi nén" badge={{ text: 'Local', tone: 'model' }}
+                disabled={toolDisabled}
+                onClick={() => onApplyAction('compress', { format: compressFormat, quality: compressQuality, ...(compressMaxWidth ? { maxWidth: compressMaxWidth } : {}) })} />
+            </ToolGroup>
 
-            {/* OCR Text Extraction */}
-            <button
-              onClick={() => onApplyAction('ocr')}
-              disabled={isProcessingAction || !hasActiveImage}
-              className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 hover:border-amber-500/50 hover:bg-amber-950/20 flex items-center gap-3 transition-all text-left disabled:opacity-50 group"
-            >
-              <div className="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-400 flex items-center justify-center group-hover:scale-105 transition-transform">
-                <FileText className="w-4 h-4" />
+            <ToolGroup title="Bộ icon ứng dụng" icon={<ImageIcon className="w-3.5 h-3.5 text-indigo-400" />} defaultOpen>
+              <div className="px-1">
+                <select aria-label="Nền tảng icon" value={iconPlatform} onChange={e => setIconPlatform(e.target.value)}
+                  className="w-full bg-slate-900 border border-slate-700 rounded-lg p-1 text-[11px] text-slate-200">
+                  <option value="web">Web / PWA — favicon.ico, manifest, thẻ head</option>
+                  <option value="android">Android — mipmap mdpi → xxxhdpi</option>
+                  <option value="ios">iOS — AppIcon.appiconset + Contents.json</option>
+                  <option value="all">Tất cả nền tảng</option>
+                </select>
               </div>
-              <div>
-                <p className="text-xs font-semibold text-slate-200 group-hover:text-amber-300">Trích xuất chữ (OCR)</p>
-                <p className="text-[10px] text-slate-400">Sao chép toàn bộ văn bản trong ảnh vào Clipboard</p>
-              </div>
-            </button>
+              <ToolRow label="Xuất bộ icon" hint="Ghi vào assets/pixel_pilot_icons_…; bộ Web có nút chèn thẻ <head>" badge={{ text: 'Local', tone: 'model' }}
+                disabled={toolDisabled} onClick={() => onApplyAction('exportIcons', { platform: iconPlatform })} />
+            </ToolGroup>
 
-            {/* Compress WebP */}
-            <button
-              onClick={() => onApplyAction('compress', { format: 'webp', quality: 85 })}
-              disabled={isProcessingAction || !hasActiveImage}
-              className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 hover:border-emerald-500/50 hover:bg-emerald-950/20 flex items-center gap-3 transition-all text-left disabled:opacity-50 group"
-            >
-              <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center group-hover:scale-105 transition-transform">
-                <FolderArchive className="w-4 h-4" />
+            <ToolGroup title="Ảnh → mã nguồn & chữ" icon={<Code2 className="w-3.5 h-3.5 text-cyan-400" />} defaultOpen>
+              <div className="px-1">
+                <select aria-label="Framework sinh mã" value={codeFramework} onChange={e => setCodeFramework(e.target.value)}
+                  className="w-full bg-slate-900 border border-slate-700 rounded-lg p-1 text-[11px] text-slate-200">
+                  <option value="react-tailwind">React + Tailwind (.tsx)</option>
+                  <option value="html-tailwind">HTML + Tailwind</option>
+                  <option value="html-css">HTML + CSS thuần</option>
+                  <option value="vue-tailwind">Vue + Tailwind</option>
+                </select>
               </div>
-              <div>
-                <p className="text-xs font-semibold text-slate-200 group-hover:text-emerald-300">Nén ảnh tối ưu (WebP 85%)</p>
-                <p className="text-[10px] text-slate-400">Giảm 75% dung lượng tải web qua thư viện Sharp</p>
-              </div>
-            </button>
+              <ToolRow label="Image to Code" hint="Chuyển ảnh chụp giao diện/mockup thành mã, mở trong editor" badge={visionBadge}
+                disabled={toolDisabled} onClick={() => onApplyAction('imageToCode', { framework: codeFramework })} />
+              <ToolRow label="Trích xuất chữ (OCR)" hint="Mở văn bản trong editor bên cạnh và copy vào clipboard" badge={visionBadge}
+                disabled={toolDisabled} onClick={() => onApplyAction('ocr')} />
+              {!visionReady && (
+                <button type="button" onClick={() => onApplyAction('openApiKeyPrompt')}
+                  className="mx-1 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2 py-1 text-[10px] text-amber-200 hover:bg-amber-500/20">
+                  OCR và Image→Code cần Gemini API key (miễn phí tại Google AI Studio) — thêm GEMINI_API_KEY vào .env hoặc bấm để nhập
+                </button>
+              )}
+            </ToolGroup>
 
-            {/* Export Web Icons Bundle */}
-            <button
-              onClick={() => onApplyAction('exportIcons')}
-              disabled={isProcessingAction || !hasActiveImage}
-              className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 hover:border-indigo-500/50 hover:bg-indigo-950/20 flex items-center gap-3 transition-all text-left disabled:opacity-50 group"
-            >
-              <div className="w-8 h-8 rounded-lg bg-indigo-500/10 text-indigo-400 flex items-center justify-center group-hover:scale-105 transition-transform">
-                <ImageIcon className="w-4 h-4" />
-              </div>
-              <div>
-                <p className="text-xs font-semibold text-slate-200 group-hover:text-indigo-300">Xuất bộ Icon Đa kích thước</p>
-                <p className="text-[10px] text-slate-400">Tự động tạo bộ icon web 16, 32, 64, 128, 512px</p>
-              </div>
-            </button>
+            <ToolGroup title="Xử lý hàng loạt" icon={<FolderOpen className="w-3.5 h-3.5 text-amber-400" />}>
+              <ToolRow label="Chọn thư mục ảnh…" hint="Tách nền / phóng to cả thư mục, có thanh tiến độ, hủy và manifest JSON" badge={modeBadge(comfyOnline ? 'model' : hasApiKey ? 'cloud' : 'basic')}
+                disabled={isProcessingAction || !onBatchFolder} onClick={() => onBatchFolder?.()} />
+            </ToolGroup>
           </div>
         )}
 

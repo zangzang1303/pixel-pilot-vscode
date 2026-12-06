@@ -80,7 +80,8 @@ async function main() {
     `--remote-debugging-port=${port}`,
     `--user-data-dir=${path.join(profile, 'user-data')}`,
     `--extensions-dir=${path.join(profile, 'extensions')}`,
-    `--extensionDevelopmentPath=${root}`,
+    // PIXEL_PILOT_E2E_EXTENSION_ROOT runs the same UI checks against an installed VSIX.
+    `--extensionDevelopmentPath=${process.env.PIXEL_PILOT_E2E_EXTENSION_ROOT ? path.resolve(process.env.PIXEL_PILOT_E2E_EXTENSION_ROOT) : root}`,
     '--disable-workspace-trust', '--disable-updates', '--skip-welcome', '--skip-release-notes',
     root
   ], { env: environment, windowsHide: true, stdio: 'ignore' });
@@ -153,6 +154,10 @@ async function main() {
     await cdp.call('Input.dispatchMouseEvent', { type: 'mousePressed', x: maskBounds.x, y: maskBounds.y, button: 'left', clickCount: 1 }, sessionId);
     await cdp.call('Input.dispatchMouseEvent', { type: 'mouseReleased', x: maskBounds.x, y: maskBounds.y, button: 'left', clickCount: 1 }, sessionId);
     const maskDrawn = await cdp.evaluate(expression("return Boolean(doc.querySelector('button[title=\"Clear Mask\"]'));"), sessionId);
+    if (!maskDrawn) {
+      const hit = await cdp.evaluate(expression(`const el = doc.elementFromPoint(${maskBounds.x}, ${maskBounds.y}); const canvas = doc.querySelector('button[title=\"Brush Tool (Draw inpaint mask)\"]').closest('[role=region]').querySelector('canvas.absolute'); const r = canvas.getBoundingClientRect(); return (el ? el.tagName + '.' + String(el.className).slice(0, 80) : 'none') + ' at ' + ${JSON.stringify(JSON.stringify(maskBounds))} + ' canvas=' + [r.left, r.top, r.width, r.height].map(Math.round).join(',') + ' view=' + doc.defaultView.innerWidth + 'x' + doc.defaultView.innerHeight + ' scrollH=' + doc.documentElement.scrollHeight + ' | ' + (() => { const out = []; const walk = (node, depth) => { if (depth > 3) return; for (const child of node.children) { const b = child.getBoundingClientRect(); if (b.width > doc.defaultView.innerWidth * 0.9 || depth < 2) out.push(depth + ':' + child.tagName + '[' + String(child.className).slice(0, 50) + ']=' + Math.round(b.left) + '+' + Math.round(b.width)); walk(child, depth + 1); } }; walk(doc.getElementById('root') || doc.body, 0); return out.slice(0, 25).join(' ; '); })();`), sessionId);
+      console.error(`Mask click landed on: ${hit}`);
+    }
     assert.equal(maskDrawn, true, 'Drawing on the mask canvas should reveal Clear Mask.');
     await cdp.evaluate(expression("doc.querySelector('button[title=\"Clear Mask\"]').click(); return true;"), sessionId);
     const maskCleared = await cdp.evaluate(expression("return !doc.querySelector('button[title=\"Clear Mask\"]');"), sessionId);
@@ -161,7 +166,7 @@ async function main() {
     const modes = await cdp.evaluate(expression("return ['Brush Tool (Draw inpaint mask)', 'Eraser Tool'].map(title => doc.querySelector(`button[title=\"${title}\"]`).getAttribute('aria-pressed'));"), sessionId);
     assert.deepEqual(modes, ['false', 'true'], 'Eraser should replace Brush mode.');
     await cdp.evaluate(expression("doc.querySelector('button[title^=\"Khoanh vùng đối tượng\"]').click(); return true;"), sessionId);
-    const boxGuard = await cdp.evaluate(expression("const region = doc.querySelector('button[title^=\"Khoanh vùng đối tượng\"]').closest('[role=region]'); return Boolean(region.querySelector('button[title^=\"Khoanh vùng đối tượng\"]').getAttribute('aria-pressed') === 'true' && region.querySelector('input[aria-label=\"Mô tả đối tượng\"]') && region.querySelector('button:disabled')?.textContent.includes('Chỉnh bằng Runware'));"), sessionId);
+    const boxGuard = await cdp.evaluate(expression("const region = doc.querySelector('button[title^=\"Khoanh vùng đối tượng\"]').closest('[role=region]'); return Boolean(region.querySelector('button[title^=\"Khoanh vùng đối tượng\"]').getAttribute('aria-pressed') === 'true' && region.querySelector('input[aria-label=\"Mô tả đối tượng\"]') && [...region.querySelectorAll('button')].find(button => button.textContent.includes('Chỉnh bằng Runware'))?.disabled === true);"), sessionId);
     assert.equal(boxGuard, true, 'Box edit must require a selected region and text before submission.');
     const boxBounds = await cdp.evaluate(expression("const rect = doc.querySelector('div.absolute.inset-0.cursor-crosshair.touch-none').getBoundingClientRect(); return { left: rect.left, top: rect.top, width: rect.width, height: rect.height };"), sessionId);
     const start = { x: boxBounds.left + boxBounds.width * 0.2, y: boxBounds.top + boxBounds.height * 0.2 };
@@ -177,6 +182,50 @@ async function main() {
     }
     const boxReady = await cdp.evaluate(expression("const button = [...doc.querySelectorAll('button')].find(item => item.textContent.includes('Chỉnh bằng Runware')); return Boolean(button && !button.disabled);"), sessionId);
     assert.equal(boxReady, true, 'A valid box and both text fields should enable submission.');
+    // Multi-region: add a second region in remove mode; submission must wait for its box and description.
+    await cdp.evaluate(expression("[...doc.querySelectorAll('button')].find(item => item.textContent.includes('Thêm vùng')).click(); return true;"), sessionId);
+    await delay(50);
+    await cdp.evaluate(expression("const select = doc.querySelector('select[aria-label=\"Chế độ vùng r2\"]'); const setter = Object.getOwnPropertyDescriptor(doc.defaultView.HTMLSelectElement.prototype, 'value').set; setter.call(select, 'remove'); select.dispatchEvent(new Event('change', { bubbles: true })); return true;"), sessionId);
+    await delay(50);
+    const secondBlocked = await cdp.evaluate(expression("const button = [...doc.querySelectorAll('button')].find(item => item.textContent.includes('Chỉnh bằng Runware')); return Boolean(button && button.disabled);"), sessionId);
+    assert.equal(secondBlocked, true, 'A new region without a box must block submission.');
+    const second = { start: { x: boxBounds.left + boxBounds.width * 0.75, y: boxBounds.top + boxBounds.height * 0.75 }, end: { x: boxBounds.left + boxBounds.width * 0.9, y: boxBounds.top + boxBounds.height * 0.9 } };
+    await cdp.call('Input.dispatchMouseEvent', { type: 'mousePressed', ...second.start, button: 'left', clickCount: 1 }, sessionId);
+    await cdp.call('Input.dispatchMouseEvent', { type: 'mouseMoved', ...second.end, button: 'left', buttons: 1 }, sessionId);
+    await cdp.call('Input.dispatchMouseEvent', { type: 'mouseReleased', ...second.end, button: 'left', clickCount: 1 }, sessionId);
+    const secondDrawn = await cdp.evaluate(expression("return Boolean(doc.querySelector('div.border-cyan-400.bg-rose-500\\\\/25') && doc.querySelector('div.border-violet-400'));"), sessionId);
+    assert.equal(secondDrawn, true, 'The second region should be drawn in its own color and marked for removal, keeping the first.');
+    await cdp.evaluate(expression("doc.querySelectorAll('input[aria-label=\"Mô tả đối tượng\"]')[1].focus(); return true;"), sessionId);
+    await cdp.call('Input.insertText', { text: 'logo' }, sessionId);
+    const multiReady = await cdp.evaluate(expression("const button = [...doc.querySelectorAll('button')].find(item => item.textContent.includes('Chỉnh bằng Runware')); return Boolean(button && !button.disabled);"), sessionId);
+    assert.equal(multiReady, true, 'Two complete regions should enable submission.');
+    const inpaintReady = await cdp.evaluate(expression("const button = [...doc.querySelectorAll('button')].find(item => item.textContent.trim() === 'Inpaint'); return Boolean(button && !button.disabled);"), sessionId);
+    assert.equal(inpaintReady, true, 'Edit and remove regions should also enable the Inpaint fallback.');
+    await cdp.evaluate(expression("const select = doc.querySelector('select[aria-label=\"Chế độ vùng r2\"]'); Object.getOwnPropertyDescriptor(doc.defaultView.HTMLSelectElement.prototype, 'value').set.call(select, 'move'); select.dispatchEvent(new Event('change', { bubbles: true })); return true;"), sessionId);
+    await delay(50);
+    const inpaintBlockedByMove = await cdp.evaluate(expression("const button = [...doc.querySelectorAll('button')].find(item => item.textContent.trim() === 'Inpaint'); return Boolean(button && button.disabled);"), sessionId);
+    assert.equal(inpaintBlockedByMove, true, 'Inpaint cannot relocate objects, so a move region must disable it.');
+    await cdp.evaluate(expression("const select = doc.querySelector('select[aria-label=\"Chế độ vùng r2\"]'); Object.getOwnPropertyDescriptor(doc.defaultView.HTMLSelectElement.prototype, 'value').set.call(select, 'remove'); select.dispatchEvent(new Event('change', { bubbles: true })); return true;"), sessionId);
+    await delay(50);
+    const smartSelect = await cdp.evaluate(expression("return Boolean(doc.querySelector('input[aria-label=\"Tìm vùng bằng Gemini\"]'));"), sessionId);
+    assert.equal(smartSelect, true, 'The FLUX toolbar should offer Gemini smart select inside VS Code.');
+    const shotDir = process.env.PIXEL_PILOT_E2E_SHOTS;
+    const shot = async name => {
+      if (!shotDir) return;
+      fs.mkdirSync(shotDir, { recursive: true });
+      const { data } = await cdp.call('Page.captureScreenshot', { format: 'png' }); // top-level VS Code page
+      fs.writeFileSync(path.join(shotDir, `${name}.png`), Buffer.from(data, 'base64'));
+    };
+    await shot('studio-flux-regions');
+    if (shotDir) {
+      const devTitle = tabs.find(([label]) => label === 'Dev Tools')[1];
+      await cdp.evaluate(expression(`doc.querySelector('button[title=${JSON.stringify(devTitle)}]').click(); return true;`), sessionId);
+      await delay(200);
+      await shot('studio-dev-tools');
+      await cdp.evaluate(expression(`doc.querySelector('button[title=${JSON.stringify(editTitle)}]').click(); return true;`), sessionId);
+      await delay(200);
+      await shot('studio-edit-tools');
+    }
     // Render and dismiss a staged preview without contacting a provider.
     await cdp.evaluate(expression(`doc.defaultView.postMessage({ command: 'plan.preview_ready', planId: 'e2e-preview', previewUrl: ${JSON.stringify(imageUrl)}, originalUrl: ${JSON.stringify(imageUrl)}, operationLabel: 'E2E preview' }, '*'); return true;`), sessionId);
     let previewVisible = false;
@@ -200,6 +249,30 @@ async function main() {
     assert.equal(agentVisible, true, 'Copilot tab should show the agent composer.');
     const emptySendDisabled = await cdp.evaluate(expression("return Boolean(doc.querySelector('section[aria-label=\"Pixel Pilot image editing agent\"] button[aria-label=\"Gửi yêu cầu\"]:disabled'));"), sessionId);
     assert.equal(emptySendDisabled, true, 'Empty Copilot request must not be sent.');
+    // C3: a template chip fills the composer instead of sending a half-written request.
+    const chipFilled = await cdp.evaluate(expression("const chip = [...doc.querySelectorAll('section[aria-label=\"Pixel Pilot image editing agent\"] button')].find(item => ['Xoá một vật thể…', 'Xoá…'].includes(item.textContent.trim())); if (!chip) return 'missing:' + [...doc.querySelectorAll('section[aria-label=\"Pixel Pilot image editing agent\"] button')].map(b => b.textContent.trim()).filter(Boolean).slice(0, 12).join('|'); chip.click(); return 'clicked';"), sessionId);
+    assert.equal(chipFilled, 'clicked', 'Copilot should offer the object-removal template chip when an image is open.');
+    await delay(100);
+    const chipDraft = await cdp.evaluate(expression("return doc.querySelector('section[aria-label=\"Pixel Pilot image editing agent\"] textarea').value;"), sessionId);
+    assert.equal(chipDraft, 'Xoá ', 'Template chips must only prefill the composer.');
+    await cdp.evaluate(expression("const textarea = doc.querySelector('section[aria-label=\"Pixel Pilot image editing agent\"] textarea'); Object.getOwnPropertyDescriptor(doc.defaultView.HTMLTextAreaElement.prototype, 'value').set.call(textarea, ''); textarea.dispatchEvent(new Event('input', { bubbles: true })); return true;"), sessionId);
+    // C2: a Copilot proposal (Gemini regions) opens the Canvas with the regions ready to review.
+    await cdp.evaluate(expression("doc.defaultView.postMessage({ command: 'fluxProposal', query: 'cái đèn', instruction: '', latencyMs: 2700, regions: [{ id: 'r1', description: 'brass floor lamp', mode: 'remove', sourceBox: [150, 780, 900, 940], targetBox: null }] }, '*'); return true;"), sessionId);
+    let proposalLoaded = false;
+    for (let attempt = 0; attempt < 20; attempt++) {
+      proposalLoaded = await cdp.evaluate(expression("const input = doc.querySelector('input[aria-label=\"Mô tả đối tượng\"]'); const select = doc.querySelector('select[aria-label=\"Chế độ vùng r1\"]'); return Boolean(input && input.value === 'brass floor lamp' && select && select.value === 'remove' && !doc.querySelector('select[aria-label=\"Chế độ vùng r2\"]') && [...doc.querySelectorAll('[role=status]')].some(item => item.textContent.includes('Copilot đã khoanh 1 vùng')));"), sessionId);
+      if (proposalLoaded) break;
+      await delay(100);
+    }
+    assert.equal(proposalLoaded, true, 'A Copilot proposal should replace the regions on the Canvas for review.');
+    const proposalReady = await cdp.evaluate(expression("const button = [...doc.querySelectorAll('button')].find(item => item.textContent.includes('Chỉnh bằng Runware')); return Boolean(button && !button.disabled);"), sessionId);
+    assert.equal(proposalReady, true, 'A remove proposal needs no instruction and should be ready to run.');
+    await delay(400);
+    const proposalStable = await cdp.evaluate(expression("const input = doc.querySelector('input[aria-label=\"Mô tả đối tượng\"]'); return Boolean(input && input.value === 'brass floor lamp');"), sessionId);
+    assert.equal(proposalStable, true, 'The proposed regions must stay on the Canvas after it re-renders.');
+    await shot('studio-copilot-proposal');
+    await cdp.evaluate(expression(`const button = [...doc.querySelectorAll('button')].find(item => item.title === ${JSON.stringify(copilotTitle)}); button.click(); return true;`), sessionId);
+    await delay(150);
     const imeGuard = await cdp.evaluate(expression("const textarea = doc.querySelector('section[aria-label=\"Pixel Pilot image editing agent\"] textarea'); const setValue = Object.getOwnPropertyDescriptor(doc.defaultView.HTMLTextAreaElement.prototype, 'value').set; setValue.call(textarea, 'đổi nền'); textarea.dispatchEvent(new Event('input', { bubbles: true })); const send = doc.querySelector('button[aria-label=\"Gửi yêu cầu\"]'); if (send.disabled) return false; textarea.dispatchEvent(new doc.defaultView.KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true, cancelable: true })); return textarea.value === 'đổi nền' && !send.disabled;"), sessionId);
     assert.equal(imeGuard, true, 'IME composition Enter must leave the Copilot draft ready to send.');
     await delay(100);

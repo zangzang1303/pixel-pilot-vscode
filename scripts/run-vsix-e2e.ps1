@@ -20,6 +20,9 @@ try {
   $env:PIXEL_PILOT_E2E_EXTENSION_ROOT = $installedRoot
   & node (Join-Path $root 'scripts\run-vscode-e2e.cjs')
   if ($LASTEXITCODE -ne 0) { throw 'Packaged VSIX Extension Host E2E failed.' }
+  # Same Studio UI checks (FLUX regions, Copilot proposal, preview, IME) on the installed build.
+  & node --experimental-websocket (Join-Path $root 'scripts\run-ui-e2e.cjs')
+  if ($LASTEXITCODE -ne 0) { throw 'Packaged VSIX Studio UI E2E failed.' }
 } finally {
   if ($null -eq $previousRoot) {
     Remove-Item Env:PIXEL_PILOT_E2E_EXTENSION_ROOT -ErrorAction SilentlyContinue

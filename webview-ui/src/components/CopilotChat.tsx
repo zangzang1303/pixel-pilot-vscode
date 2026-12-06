@@ -24,13 +24,33 @@ interface CopilotChatProps {
   onNavigate: (tab: StudioTab) => void;
   hasApiKey: boolean; onConfigureApiKey: () => void;
   onCancelRun?: (requestId: string) => void;
+  /** Vision LLM behind Copilot reasoning and smart select. */
+  llmStatus?: { provider: string; hasKey: boolean };
 }
 
-const QUICK_PROMPTS = [
-  'Phân tích ảnh và đề xuất 3 chỉnh sửa tốt nhất',
-  'Tách nền, giữ lại chi tiết chủ thể',
-  'Làm ảnh sắc nét và tăng chất lượng',
-  'Tạo caption và alt text cho ảnh này'
+/** `fill` chips put a template in the composer for the user to finish; the others send at once. */
+interface QuickPrompt { label: string; text: string; fill?: boolean }
+
+const IMAGE_PROMPTS: QuickPrompt[] = [
+  { label: 'Phân tích ảnh và đề xuất 3 chỉnh sửa tốt nhất', text: 'Phân tích ảnh và đề xuất 3 chỉnh sửa tốt nhất' },
+  { label: 'Xoá một vật thể…', text: 'Xoá ', fill: true },
+  { label: 'Đổi màu một đồ vật…', text: 'Đổi  sang màu ', fill: true },
+  { label: 'Tách nền, giữ chi tiết chủ thể', text: 'Tách nền, giữ lại chi tiết chủ thể' },
+  { label: 'Làm ảnh sắc nét hơn', text: 'Làm ảnh sắc nét và tăng chất lượng' },
+  { label: 'Tạo caption và alt text', text: 'Tạo caption và alt text cho ảnh này' }
+];
+
+const NO_IMAGE_PROMPTS: QuickPrompt[] = [
+  { label: 'Tạo ảnh hero cho landing page…', text: 'Tạo ảnh hero cho landing page về ', fill: true },
+  { label: 'Tạo icon ứng dụng…', text: 'Tạo icon ứng dụng phong cách phẳng cho ', fill: true }
+];
+
+/** Short follow-up chips shown above the composer once a conversation has started. */
+const FOLLOW_UP_PROMPTS: QuickPrompt[] = [
+  { label: 'Xoá…', text: 'Xoá ', fill: true },
+  { label: 'Đổi màu…', text: 'Đổi  sang màu ', fill: true },
+  { label: 'Tách nền', text: 'Tách nền, giữ lại chi tiết chủ thể' },
+  { label: 'Phân tích lại', text: 'Phân tích ảnh và đề xuất 3 chỉnh sửa tốt nhất' }
 ];
 
 function formatMessage(text: string): React.ReactNode {
@@ -39,9 +59,26 @@ function formatMessage(text: string): React.ReactNode {
     : <React.Fragment key={index}>{part}</React.Fragment>);
 }
 
-export const CopilotChat: React.FC<CopilotChatProps> = ({ messages, isThinking, runState, hasImage, currentImageUrl, sessions, activeSessionId, onSend, onOpenImage, onNewSession, onSwitchSession, history, currentNodeId, onSelectNode, onNavigate, hasApiKey, onConfigureApiKey, onCancelRun }) => {
+export const CopilotChat: React.FC<CopilotChatProps> = ({ messages, isThinking, runState, hasImage, currentImageUrl, sessions, activeSessionId, onSend, onOpenImage, onNewSession, onSwitchSession, history, currentNodeId, onSelectNode, onNavigate, hasApiKey, onConfigureApiKey, onCancelRun, llmStatus = { provider: 'local', hasKey: false } }) => {
   const [draft, setDraft] = useState('');
   const bottomRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const geminiReady = llmStatus.provider === 'gemini' && llmStatus.hasKey;
+  const llmReady = llmStatus.provider !== 'local' && llmStatus.hasKey;
+  const usePrompt = (prompt: QuickPrompt) => {
+    if (isThinking) return;
+    if (!prompt.fill) { onSend(prompt.text); return; }
+    setDraft(prompt.text);
+    // Put the caret where the object name goes ("Đổi | sang màu ").
+    requestAnimationFrame(() => {
+      const input = inputRef.current;
+      if (!input) return;
+      input.focus();
+      const caret = prompt.text.indexOf('  ') >= 0 ? prompt.text.indexOf('  ') + 1 : prompt.text.length;
+      input.setSelectionRange(caret, caret);
+    });
+  };
+  const quickPrompts = hasImage ? IMAGE_PROMPTS : NO_IMAGE_PROMPTS;
   const activeSession = sessions.find((session) => session.sessionId === activeSessionId);
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }); }, [messages.length, isThinking]);
 
@@ -60,9 +97,14 @@ export const CopilotChat: React.FC<CopilotChatProps> = ({ messages, isThinking, 
           <div className="min-w-0"><div className="flex items-center gap-2"><h2 className="truncate text-sm font-semibold text-white">Pixel Pilot Agent</h2><span className="rounded-full border border-emerald-400/20 bg-emerald-400/10 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-emerald-300">Image editing</span></div><p className="truncate text-[11px] text-slate-400">{hasImage ? 'Đang hiểu ngữ cảnh của ảnh hiện tại' : 'Sẵn sàng nhận ảnh và yêu cầu chỉnh sửa'}</p></div>
         </div>
         <div className="flex shrink-0 items-center gap-2">
+          <span role="status" title={geminiReady ? 'Gemini đang hiểu yêu cầu, phân tích ảnh và tự khoanh vùng đối tượng' : llmReady ? `Đang dùng ${llmStatus.provider} để hiểu yêu cầu` : 'Chưa có LLM: Agent dùng luật cục bộ. Thêm GEMINI_API_KEY vào .env để hiểu câu tự nhiên và tự khoanh vùng.'}
+            className={`hidden h-8 items-center gap-1.5 rounded-lg border px-2 text-[10px] font-medium lg:inline-flex ${llmReady ? 'border-sky-400/25 bg-sky-400/10 text-sky-200' : 'border-slate-700 bg-slate-900 text-slate-400'}`}>
+            <span className={`h-1.5 w-1.5 rounded-full ${llmReady ? 'bg-sky-400' : 'bg-slate-500'}`} />
+            {geminiReady ? 'Gemini' : llmReady ? llmStatus.provider : 'Agent cơ bản'}
+          </span>
           <button type="button" onClick={onConfigureApiKey} title={hasApiKey ? 'Runware Cloud sẵn sàng' : 'Thiết lập Runware API key'} className={`hidden h-8 items-center gap-1.5 rounded-lg border px-2 text-[10px] font-medium transition lg:inline-flex ${hasApiKey ? 'border-emerald-400/20 bg-emerald-400/10 text-emerald-300 hover:bg-emerald-400/15' : 'border-amber-400/25 bg-amber-400/10 text-amber-200 hover:bg-amber-400/15'}`}>
             {hasApiKey ? <Cloud className="h-3.5 w-3.5" /> : <CloudOff className="h-3.5 w-3.5" />}
-            {hasApiKey ? 'Cloud AI' : 'Thiết lập AI'}
+            {hasApiKey ? 'Runware' : 'Thiết lập AI'}
           </button>
           <div className="hidden items-center rounded-lg border border-slate-800 bg-slate-900/70 p-0.5 md:flex">
             <button type="button" onClick={() => onNavigate('generate')} title="Sinh ảnh" className="rounded-md p-1.5 text-slate-400 transition hover:bg-slate-800 hover:text-white"><Sparkles className="h-3.5 w-3.5" /></button>
@@ -77,7 +119,8 @@ export const CopilotChat: React.FC<CopilotChatProps> = ({ messages, isThinking, 
 
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain"><div className="mx-auto flex w-full max-w-4xl flex-col gap-5 px-4 py-6 sm:px-8">
         {hasImage && currentImageUrl && <div className="flex items-center gap-3 rounded-2xl border border-cyan-400/15 bg-gradient-to-r from-cyan-500/[0.08] to-violet-500/[0.06] p-3"><img src={currentImageUrl} alt="Ảnh đang chỉnh sửa" className="h-14 w-14 rounded-lg border border-white/10 object-cover" /><div className="min-w-0 flex-1"><p className="text-xs font-medium text-slate-100">Ảnh hiện tại đã được thêm vào ngữ cảnh</p><p className="mt-0.5 text-[11px] text-slate-400">Agent có thể đề xuất và thực hiện thao tác chỉnh ảnh trong cuộc trò chuyện này.</p></div><span className="hidden rounded-lg bg-cyan-400/10 px-2 py-1 text-[10px] font-medium text-cyan-300 sm:block">Context active</span></div>}
-        {messages.length === 0 && <div className="py-8 text-center"><div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border border-violet-400/20 bg-violet-500/10"><Wand2 className="h-6 w-6 text-violet-300" /></div><h3 className="text-base font-semibold text-white">Bạn muốn chỉnh ảnh như thế nào?</h3><p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-400">Hãy nói tự nhiên như đang làm việc với một designer. Agent sẽ phân tích ảnh, chọn công cụ phù hợp và trả kết quả trên canvas.</p><div className="mx-auto mt-5 flex max-w-xl flex-wrap justify-center gap-2">{QUICK_PROMPTS.map((prompt) => <button key={prompt} type="button" disabled={isThinking} onClick={() => !isThinking && onSend(prompt)} className="rounded-xl border border-slate-700 bg-slate-900/80 px-3 py-2 text-xs text-slate-300 transition hover:border-violet-400/50 hover:bg-violet-500/10 hover:text-violet-100 disabled:opacity-40">{prompt}</button>)}</div></div>}
+        {messages.length === 0 && <div className="py-8 text-center"><div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border border-violet-400/20 bg-violet-500/10"><Wand2 className="h-6 w-6 text-violet-300" /></div><h3 className="text-base font-semibold text-white">Bạn muốn chỉnh ảnh như thế nào?</h3><p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-400">Hãy nói tự nhiên như đang làm việc với một designer. Agent sẽ phân tích ảnh, chọn công cụ phù hợp và trả kết quả trên canvas.</p><div className="mx-auto mt-5 flex max-w-xl flex-wrap justify-center gap-2">{quickPrompts.map((prompt) => <button key={prompt.label} type="button" disabled={isThinking} onClick={() => usePrompt(prompt)} title={prompt.fill ? 'Điền mẫu vào ô nhập để bạn gõ nốt' : 'Gửi ngay'} className="rounded-xl border border-slate-700 bg-slate-900/80 px-3 py-2 text-xs text-slate-300 transition hover:border-violet-400/50 hover:bg-violet-500/10 hover:text-violet-100 disabled:opacity-40">{prompt.label}</button>)}</div>
+          {hasImage && geminiReady && <p className="mx-auto mt-4 max-w-md text-[11px] leading-5 text-slate-500">Mẹo: gõ “xoá cái đèn” hoặc “đổi chiếc ghế sang màu vàng”. Gemini tự khoanh vùng, bạn kiểm tra trên Canvas rồi mới chạy FLUX.3 Klein.</p>}</div>}
         {messages.map((item, index) => <article key={item.id || index} className={`flex gap-3 ${item.role === 'user' ? 'justify-end' : 'justify-start'}`}>
           {item.role === 'assistant' && <div className="mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-violet-500/90 to-cyan-500/90"><Bot className="h-4 w-4 text-white" /></div>}
           <div className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-6 shadow-sm ${item.role === 'user' ? 'rounded-tr-md bg-violet-600 text-white shadow-violet-950/30' : 'rounded-tl-md border border-slate-800 bg-slate-900/90 text-slate-200'}`}>
@@ -100,8 +143,9 @@ export const CopilotChat: React.FC<CopilotChatProps> = ({ messages, isThinking, 
       </div></div>
 
       <div className="shrink-0 border-t border-slate-800/90 bg-slate-950/40 px-4 py-4 sm:px-8"><div className="mx-auto max-w-4xl">
+        {hasImage && messages.length > 0 && <div className="mb-2 flex flex-wrap gap-1.5" aria-label="Gợi ý nhanh">{FOLLOW_UP_PROMPTS.map((prompt) => <button key={prompt.label} type="button" disabled={isThinking} onClick={() => usePrompt(prompt)} className="rounded-lg border border-slate-700 bg-slate-900/70 px-2 py-1 text-[11px] text-slate-300 transition hover:border-violet-400/50 hover:text-violet-100 disabled:opacity-40">{prompt.label}</button>)}</div>}
         {!hasImage && <button type="button" onClick={onOpenImage} className="mb-3 inline-flex items-center gap-2 rounded-lg border border-cyan-400/30 bg-cyan-400/10 px-3 py-2 text-xs font-medium text-cyan-100 transition hover:bg-cyan-400/20"><ImagePlus className="h-4 w-4" /> Thêm ảnh để bắt đầu</button>}
-        <form onSubmit={(event) => { event.preventDefault(); send(); }} className="rounded-2xl border border-slate-700 bg-slate-900 p-2 shadow-xl shadow-black/10 transition focus-within:border-violet-400/70 focus-within:ring-2 focus-within:ring-violet-500/10"><div className="flex items-end gap-2"><button type="button" onClick={onOpenImage} title="Đổi hoặc thêm ảnh" className="mb-0.5 rounded-xl p-2 text-slate-400 transition hover:bg-slate-800 hover:text-cyan-300"><ImagePlus className="h-5 w-5" /></button><textarea value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.nativeEvent.isComposing || event.keyCode === 229) return; if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); send(); } }} rows={1} placeholder={hasImage ? 'Ví dụ: làm sáng khuôn mặt, đổi nền thành studio trắng...' : 'Mô tả ảnh hoặc yêu cầu bạn muốn thực hiện...'} className="max-h-40 min-h-11 flex-1 resize-none bg-transparent py-2.5 text-sm text-white outline-none placeholder:text-slate-500" /><button type="button" title="Thêm tuỳ chọn" className="mb-0.5 rounded-xl p-2 text-slate-500 transition hover:bg-slate-800 hover:text-slate-300"><MoreHorizontal className="h-5 w-5" /></button><button type="submit" disabled={!draft.trim() || isThinking} aria-label="Gửi yêu cầu" className="mb-0.5 rounded-xl bg-violet-600 p-2.5 text-white shadow-lg shadow-violet-900/30 transition hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-40"><Send className="h-4 w-4" /></button></div></form>
+        <form onSubmit={(event) => { event.preventDefault(); send(); }} className="rounded-2xl border border-slate-700 bg-slate-900 p-2 shadow-xl shadow-black/10 transition focus-within:border-violet-400/70 focus-within:ring-2 focus-within:ring-violet-500/10"><div className="flex items-end gap-2"><button type="button" onClick={onOpenImage} title="Đổi hoặc thêm ảnh" className="mb-0.5 rounded-xl p-2 text-slate-400 transition hover:bg-slate-800 hover:text-cyan-300"><ImagePlus className="h-5 w-5" /></button><textarea ref={inputRef} value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.nativeEvent.isComposing || event.keyCode === 229) return; if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); send(); } }} rows={1} placeholder={hasImage ? 'Ví dụ: làm sáng khuôn mặt, đổi nền thành studio trắng...' : 'Mô tả ảnh hoặc yêu cầu bạn muốn thực hiện...'} className="max-h-40 min-h-11 flex-1 resize-none bg-transparent py-2.5 text-sm text-white outline-none placeholder:text-slate-500" /><button type="button" title="Thêm tuỳ chọn" className="mb-0.5 rounded-xl p-2 text-slate-500 transition hover:bg-slate-800 hover:text-slate-300"><MoreHorizontal className="h-5 w-5" /></button><button type="submit" disabled={!draft.trim() || isThinking} aria-label="Gửi yêu cầu" className="mb-0.5 rounded-xl bg-violet-600 p-2.5 text-white shadow-lg shadow-violet-900/30 transition hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-40"><Send className="h-4 w-4" /></button></div></form>
         <p className="mt-2 text-center text-[10px] text-slate-500">Enter để gửi · Shift + Enter để xuống dòng · {activeSession?.messageCount || 0} tin nhắn trong phiên này</p>
       </div></div>
     </section>

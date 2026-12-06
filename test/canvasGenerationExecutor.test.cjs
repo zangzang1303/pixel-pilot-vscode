@@ -126,3 +126,33 @@ test('cancelling during InvokeAI availability check never starts model lookup or
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(downstreamCalls, 0);
 });
+
+test('cloud engine skips local servers and forwards size, steps and seed to the cloud generator', async () => {
+  const { CanvasGenerationExecutor } = require('../out/services/copilot/CanvasGenerationExecutor');
+  let localTouched = false;
+  let received;
+  const invoke = { ping: async () => { localTouched = true; return true; }, getModels: async () => [], generateTextToImage: async () => ({}) };
+  const cloud = { generateImage: async (prompt, options) => { received = { prompt, options }; return { success: true, outputImageUri: 'data:image/png;base64,AA==', seed: 7, metrics: { model: 'Runware runware:100@1', latencyMs: 5, costUsd: 0.001, costStatus: 'actual' } }; } };
+  const executor = new CanvasGenerationExecutor(invoke, () => { throw new Error('ComfyUI must not run'); }, () => cloud);
+  const { result, imageName } = await executor.execute('a red apple', undefined, { engine: 'cloud', width: 768, height: 512, steps: 4, seed: 7 });
+  assert.equal(localTouched, false);
+  assert.deepEqual(received, { prompt: 'a red apple', options: { width: 768, height: 512, steps: 4, seed: 7 } });
+  assert.equal(result.seed, 7);
+  assert.equal(imageName, 'PixelPilot_Runware.png');
+});
+
+test('Runware text-to-image snaps size to multiples of 64, caps steps, and keeps the seed', async () => {
+  const { RunwareAdapter } = require('../out/services/ai/RunwareAdapter');
+  const adapter = new RunwareAdapter('test-key');
+  let task;
+  adapter.dispatchTasks = async tasks => { [task] = tasks; return { data: [{ taskUUID: task.taskUUID, imageDataURI: 'data:image/png;base64,AA==', seed: task.seed, cost: 0.001 }], latencyMs: 9 }; };
+  const result = await adapter.generateImage('a cat', { width: 1000, height: 562, steps: 25, seed: 42 });
+  assert.equal(result.success, true, result.error);
+  assert.equal(task.model, 'runware:100@1');
+  assert.equal(task.width % 64, 0);
+  assert.equal(task.height % 64, 0);
+  assert.equal(task.steps, 4, 'local-style step counts fall back to the fast default');
+  assert.equal(task.seed, 42);
+  assert.equal(result.seed, 42);
+  assert.equal(result.metrics.costUsd, 0.001);
+});

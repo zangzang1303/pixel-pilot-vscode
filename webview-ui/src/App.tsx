@@ -4,10 +4,12 @@ import {
   SettingsSidebar,
   ModelItem,
   GenerationSettings,
+  LastGenerationInfo,
   StudioTab
 } from './components/SettingsSidebar';
 import { PromptInput } from './components/PromptInput';
 import { Canvas } from './components/Canvas';
+import type { FluxProposal } from './components/FluxRegionEditor';
 import { CopilotChat } from './components/CopilotChat';
 import { ConfirmationDialog, ConfirmationDetails } from './components/copilot/ConfirmationDialog';
 import { CompareView } from './components/copilot/CompareView';
@@ -27,6 +29,9 @@ interface ChatMessage {
 interface ToastState {
   kind: 'success' | 'error' | 'info';
   message: string;
+  /** Optional next step offered by the Host's friendly error mapping. */
+  action?: 'openApiKeyPrompt' | 'diagnoseSetup' | 'useInpaintFallback';
+  actionLabel?: string;
 }
 
 interface ConfirmationState extends ConfirmationDetails {
@@ -83,8 +88,11 @@ export const App: React.FC = () => {
     steps: 25,
     cfgScale: 7.5,
     seed: Math.floor(Math.random() * 1000000),
-    randomSeed: true
+    randomSeed: true,
+    engine: 'local'
   });
+  const [lastGeneration, setLastGeneration] = useState<LastGenerationInfo | null>(null);
+  const [llmStatus, setLlmStatus] = useState<{ provider: string; hasKey: boolean }>({ provider: 'local', hasKey: false });
 
   // Generation status
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
@@ -119,6 +127,10 @@ export const App: React.FC = () => {
   const [hasApiKey, setHasApiKey] = useState<boolean>(false);
   const [apiKeyMasked, setApiKeyMasked] = useState<string>('');
   const [toast, setToast] = useState<ToastState | null>(null);
+  // Runware refuses BFL FLUX.3 models until the account has paid; remembered for this webview session.
+  const [fluxExternalBlocked, setFluxExternalBlocked] = useState(false);
+  const [inpaintFallbackSignal, setInpaintFallbackSignal] = useState(0);
+  const [fluxProposal, setFluxProposal] = useState<FluxProposal | null>(null);
   const [confirmation, setConfirmation] = useState<ConfirmationState | null>(null);
   const [previewState, setPreviewState] = useState<{
     previewUrl: string;
@@ -155,9 +167,18 @@ export const App: React.FC = () => {
           if (message.serverUrl) setServerUrl(message.serverUrl);
           break;
 
+        case 'fluxProposal':
+          // Copilot found the object with Gemini: show the regions on the Canvas for review.
+          if (Array.isArray(message.regions) && message.regions.length > 0) {
+            setFluxProposal({ nonce: Date.now(), regions: message.regions, instruction: String(message.instruction || ''),
+              query: String(message.query || ''), latencyMs: typeof message.latencyMs === 'number' ? message.latencyMs : undefined });
+            setActiveTab('edit');
+          }
+          break;
         case 'apiKeyStatus':
           setHasApiKey(Boolean(message.hasApiKey));
           setApiKeyMasked(message.apiKeyMasked || '');
+          setLlmStatus({ provider: typeof message.llmProvider === 'string' ? message.llmProvider : 'local', hasKey: Boolean(message.hasLlmKey) });
           break;
 
         case 'confirmationRequested':
@@ -220,6 +241,9 @@ export const App: React.FC = () => {
           }
           setSnippetInserted(isCurrentGeneration && Boolean(message.snippetInserted));
           setProgressPercentage(100);
+          setLastGeneration({ model: message.model, latencyMs: message.latencyMs, costUsd: message.costUsd, seed: message.seed });
+          // Fresh seed for the next run unless the user locked it.
+          setSettings(prev => prev.randomSeed ? { ...prev, seed: Math.floor(Math.random() * 2147483647) } : prev);
           setToast({ kind: 'success', message: vscode.isBrowserDemo()
             ? 'Đã tạo ảnh bằng ComfyUI local. Dùng nút Tải ảnh để lưu vào máy.' : isCurrentGeneration
             ? (message.savedPath ? 'Đã tạo và lưu ảnh vào workspace.' : 'Đã tạo ảnh trong lịch sử Pixel Pilot.')
@@ -233,7 +257,8 @@ export const App: React.FC = () => {
           setIsGenerating(false);
           setProgressStatus('');
           setProgressPercentage(undefined);
-          setToast({ kind: 'error', message: message.message || 'Không thể tạo ảnh. Hãy kiểm tra model và máy chủ AI.' });
+          setToast({ kind: 'error', message: message.message || 'Không thể tạo ảnh. Hãy kiểm tra model và máy chủ AI.',
+            action: message.errorAction, actionLabel: message.errorActionLabel });
           break;
 
         case 'generationCancelled':
@@ -305,7 +330,9 @@ export const App: React.FC = () => {
           setIsProcessingAction(false);
           setCancelableActionId(null);
           activeActionRequestRef.current = null;
-          setToast({ kind: 'error', message: message.message || message.payload?.error || 'Không thể hoàn tất thao tác ảnh.' });
+          if (message.errorCode === 'runware_external_blocked') setFluxExternalBlocked(true);
+          setToast({ kind: 'error', message: message.message || message.payload?.error || 'Không thể hoàn tất thao tác ảnh.',
+            action: message.errorAction, actionLabel: message.errorActionLabel });
           break;
 
         case 'actionCancelled':
@@ -471,6 +498,7 @@ export const App: React.FC = () => {
         steps: settings.steps,
         cfgScale: settings.cfgScale,
         seed: settings.seed,
+        engine: settings.engine,
       }
     });
   };
@@ -583,6 +611,10 @@ export const App: React.FC = () => {
       onOpenImage={handleOpenImage}
       onSaveImage={handleSaveImage}
       onApplyAction={handleApplyAction}
+      fluxExternalBlocked={fluxExternalBlocked}
+      inpaintFallbackSignal={inpaintFallbackSignal}
+      fluxProposal={fluxProposal}
+      onFluxProposalLoaded={() => setFluxProposal(null)}
     />
   );
 
@@ -637,6 +669,9 @@ export const App: React.FC = () => {
         onDeleteSession={(sessionId) => vscode.postMessage({ command: 'deleteSession', sessionId })}
         hasApiKey={hasApiKey}
         apiKeyMasked={apiKeyMasked}
+        lastGeneration={lastGeneration}
+        llmStatus={llmStatus}
+        onBatchFolder={() => vscode.postMessage({ command: 'batchProcessFolder' })}
       />}
 
       {/* Main Studio Canvas Area */}
@@ -660,6 +695,7 @@ export const App: React.FC = () => {
               onSelectNode={(nodeId) => vscode.postMessage({ command: 'rollbackNode', targetNodeId: nodeId })}
               onNavigate={setActiveTab}
               hasApiKey={hasApiKey}
+              llmStatus={llmStatus}
               onConfigureApiKey={() => vscode.postMessage({ command: 'openApiKeyPrompt' })}
               onCancelRun={(requestId) =>
                 vscode.postMessage({
@@ -693,7 +729,19 @@ export const App: React.FC = () => {
       {toast && (
         <div role="status" aria-live="polite" className={`fixed bottom-5 right-5 z-50 flex max-w-sm items-start gap-3 rounded-xl border px-4 py-3 text-sm shadow-2xl backdrop-blur ${toast.kind === 'error' ? 'border-rose-400/30 bg-rose-950/95 text-rose-100' : toast.kind === 'success' ? 'border-emerald-400/30 bg-emerald-950/95 text-emerald-100' : 'border-sky-400/30 bg-sky-950/95 text-sky-100'}`}>
           {toast.kind === 'error' ? <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /> : <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />}
-          <span className="leading-5">{toast.message}</span>
+          <span className="leading-5">
+            {toast.message}
+            {toast.action && toast.actionLabel && (
+              <button type="button" className="mt-2 block rounded border border-current/40 px-2 py-0.5 text-xs font-semibold hover:bg-white/10"
+                onClick={() => {
+                  if (toast.action === 'useInpaintFallback') setInpaintFallbackSignal(value => value + 1);
+                  else vscode.postMessage({ command: toast.action });
+                  setToast(null);
+                }}>
+                {toast.actionLabel}
+              </button>
+            )}
+          </span>
           <button type="button" onClick={() => setToast(null)} className="ml-1 rounded p-0.5 opacity-70 hover:bg-white/10 hover:opacity-100" aria-label="Đóng thông báo"><X className="h-3.5 w-3.5" /></button>
         </div>
       )}

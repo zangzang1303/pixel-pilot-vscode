@@ -29,3 +29,6 @@ scratch/
 *.vsix
 benchmark/performance-results/
 
+
+# FLUX benchmark raw PNGs are large; summaries and JPG comparisons are committed.
+benchmark/flux-klein/**/*.png
