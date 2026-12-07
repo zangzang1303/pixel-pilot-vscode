@@ -43,6 +43,7 @@ function fixture() {
     dataset: { id: 'synthetic-test-only', revision: 'test-v1', rightsConfirmed: true, rightsSource: 'generated synthetic test bytes', items },
     rubric: { version: 'test-v1', criteria: { requirement: 'Follows task', preservation: 'Preserves subject' }, criteriaByTask: { remove_background: ['requirement', 'preservation'] } },
     thresholds: { development: 40, holdout: 20, minPairsPerGroup: 20, minPassingPairs: 17 },
+    requiredGroups: [{ task: 'remove_background', provider: 'fixture-local', model: 'fixture-v1' }],
     runs
   };
   return { root, manifest };
@@ -103,5 +104,27 @@ test('quality eval requires adjudication when independent raters disagree', () =
     const report = evaluateQualityManifest(f.manifest, f.root);
     assert.equal(report.status, 'invalid');
     assert.ok(report.errors.some(error => error.includes('rater disagreement requires')));
+  } finally { fs.rmSync(f.root, { recursive: true, force: true }); }
+});
+
+test('quality eval cannot pass with a release group omitted from the runs', () => {
+  const f = fixture();
+  try {
+    f.manifest.requiredGroups.push({ task: 'remove_background', provider: 'fixture-cloud', model: 'fixture-v2' });
+    const report = evaluateQualityManifest(f.manifest, f.root);
+    assert.equal(report.status, 'invalid');
+    assert.ok(report.errors.some(error => error.includes('required group has no scored holdout runs')));
+  } finally { fs.rmSync(f.root, { recursive: true, force: true }); }
+});
+
+test('quality eval requires a recorded decision when release thresholds change', () => {
+  const f = fixture();
+  try {
+    f.manifest.thresholds.minPassingPairs = 1;
+    const report = evaluateQualityManifest(f.manifest, f.root);
+    assert.equal(report.status, 'invalid');
+    assert.ok(report.errors.some(error => error.includes('thresholdDecision')));
+    f.manifest.thresholdDecision = 'Synthetic test threshold override';
+    assert.equal(evaluateQualityManifest(f.manifest, f.root).status, 'pass');
   } finally { fs.rmSync(f.root, { recursive: true, force: true }); }
 });

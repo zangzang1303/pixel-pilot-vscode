@@ -18,6 +18,8 @@ Pixel Pilot là extension chỉnh sửa ảnh trong VS Code với Sidebar Assist
 
 Một số công cụ có thể hiện trong UI nhưng báo *unavailable* theo môi trường. Fixture/mock chỉ dành cho phát triển hoặc kiểm thử và không phải bằng chứng provider thật.
 
+Tab Sinh ảnh có thể tạo 1–4 ảnh lần lượt với seed riêng và chọn một kết quả để chuyển sang Chỉnh sửa. Tính năng đã qua kiểm thử mã; UI E2E của bản mới còn chờ môi trường cho phép chạy VS Code Electron. Bộ đánh giá chất lượng ảnh cần ảnh có quyền sử dụng và hai người chấm độc lập; xem [quy trình E6](evals/release/README.md).
+
 ## Chạy từ mã nguồn
 
 Yêu cầu: Node.js, npm và VS Code tương thích với [manifest](package.json). Ma trận OS/runtime cho bản phát hành còn cần smoke test.

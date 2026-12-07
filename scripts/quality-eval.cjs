@@ -49,6 +49,24 @@ function evaluateQualityManifest(manifest, datasetRoot) {
   for (const [name, value] of Object.entries(thresholds)) {
     if (!Number.isInteger(value) || value < 1) errors.push(`threshold ${name} must be a positive integer`);
   }
+  if (Object.keys(DEFAULT_THRESHOLDS).some(name => thresholds[name] !== DEFAULT_THRESHOLDS[name]) &&
+      (typeof manifest?.thresholdDecision !== 'string' || !manifest.thresholdDecision.trim())) {
+    errors.push('changed release thresholds require a recorded thresholdDecision');
+  }
+  const requiredGroups = manifest?.requiredGroups;
+  const requiredKeys = new Set();
+  if (!Array.isArray(requiredGroups) || !requiredGroups.length) {
+    errors.push('requiredGroups must list every task/provider/model group in the release scope');
+  } else for (const [index, group] of requiredGroups.entries()) {
+    if (!group || ['task', 'provider', 'model'].some(field => typeof group[field] !== 'string' || !group[field].trim()) ||
+        !Array.isArray(criteriaByTask?.[group.task])) {
+      errors.push(`requiredGroups[${index}]: known task, provider, and model are required`);
+      continue;
+    }
+    const key = `${group.task}\u0000${group.provider}\u0000${group.model}`;
+    if (requiredKeys.has(key)) errors.push(`requiredGroups[${index}]: duplicate group`);
+    requiredKeys.add(key);
+  }
 
   const items = Array.isArray(dataset?.items) ? dataset.items : [];
   const itemById = new Map();
@@ -154,6 +172,9 @@ function evaluateQualityManifest(manifest, datasetRoot) {
     requiredPasses: thresholds.minPassingPairs,
     status: group.total < thresholds.minPairsPerGroup ? 'incomplete' : group.passed >= thresholds.minPassingPairs ? 'pass' : 'fail'
   }));
+  for (const key of requiredKeys) {
+    if (!groups.has(key)) errors.push(`required group has no scored holdout runs: ${key.replaceAll('\u0000', ' / ')}`);
+  }
   return {
     schemaVersion: 1,
     dataset: dataset?.id || 'unknown',

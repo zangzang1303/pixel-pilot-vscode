@@ -63,7 +63,7 @@ Tài liệu này giúp agent khác tiếp tục công việc trên Pixel Pilot m
 
 ```bash
 npm run build
-node scripts/run-tests.cjs            # 227/227 tại lần kiểm tra gần nhất
+node scripts/run-tests.cjs            # 231/231 tại lần kiểm tra gần nhất
 npm run lint                          # lint + type-check Host/webview
 node --experimental-websocket scripts/run-ui-e2e.cjs   # UI E2E qua CDP; hiện bị chặn bởi ACL Electron/EACCES
 npm run test:e2e:vsix                 # đóng gói, cài profile cô lập và chạy E2E khi Electron dùng được
@@ -85,12 +85,14 @@ npm run test:e2e:vsix                 # đóng gói, cài profile cô lập và 
 - **E3:** các công cụ tạo ảnh trong tab Chỉnh sửa đã stage kết quả, hiển thị `CompareView` với model, thời gian và chi phí, rồi mới lưu khi bấm Áp dụng. Hủy bỏ không tạo node DAG hay file xuất. SVG giữ bản xuất vector, dùng PNG cho phần so sánh.
 - **G5:** lưu 10 prompt gần nhất trong state của webview; chọn lại prompt bằng một cú bấm. Style đã áp dụng nằm trong prompt và được hiển thị ở lịch sử.
 - **Copilot:** parser nhận câu `make the armchair yellow` và câu di chuyển Việt/Anh. Sau khi Gemini khoanh đối tượng, Canvas chọn khung đích để người dùng kéo vị trí trước khi gọi FLUX.3 Klein.
-- Kiểm tra: `npm run build`, `npm run lint`, `node scripts/run-tests.cjs` (227/227) đều PASS. UI E2E chưa chạy được trong môi trường này vì bản VS Code Electron cài sẵn bị chặn bởi ACL trong sandbox và runner không tải được bản dự phòng (`EACCES`).
+- Kiểm tra: `npm run build`, `npm run lint`, `node scripts/run-tests.cjs` (231/231) đều PASS. UI E2E chưa chạy được trong môi trường này vì bản VS Code Electron cài sẵn bị chặn bởi ACL trong sandbox và runner không tải được bản dự phòng (`EACCES`).
 
 ### Tiếp tục E6 và kiểm chứng E3
 
 - E3 có thêm `CanvasPreviewStageService` và test cho ảnh PNG/SVG, hủy, áp dụng một lần; luồng stage không ghi file. UI E2E trên VS Code thật vẫn cần môi trường cho phép Electron chạy. Máy hiện có `Code.exe`, nhưng Electron bị chặn bởi ACL của thư mục cài đặt khi chạy trong sandbox; runner sau đó thử tải bản khác và gặp `EACCES`.
 - `scripts/quality-review.cjs` tạo hai phiếu chấm độc lập từ manifest và ghép điểm thật sau khi chấm. Hướng dẫn ở `evals/release/README.md`. E6 vẫn chưa thể công bố đạt khi chưa có ảnh có quyền sử dụng rõ ràng, đầu ra thực tế và hai người chấm.
+- Bộ chấm E6 hiện yêu cầu khai báo `requiredGroups` cho mọi task/provider/model cần nghiệm thu. Đổi ngưỡng mặc định phải ghi `thresholdDecision`; phiếu chấm cũ mất hiệu lực khi nguồn ảnh hoặc rubric thay đổi. Không xuất phiếu khi manifest thiếu nhóm kết quả dự kiến.
+- `npm run package:vsix` đã tạo và kiểm tra cấu trúc bản mới `dist/pixel-pilot-vscode-1.1.0.vsix`, SHA-256 `992C5BD88E60304C4D1E162BEE07D281A2C974CDA10476A7052B4F1CF274F7E3`. Chưa chạy install/UI E2E cho bản này.
 - `src/evals/copilot/objectEditDataset.ts` bổ sung 20 câu tiếng Việt cho parser vật thể (sửa, xoá, di chuyển và câu mơ hồ/đối kháng). Test offline giữ mọi câu từ chối ở trạng thái không gửi vùng; Gemini live chưa đánh giá lại.
 - G4 bổ sung chọn sinh 1–4 ảnh; các ảnh chạy lần lượt với seed tăng dần, lưu từng session riêng, chọn một ảnh từ gallery để chuyển sang Chỉnh sửa. Cloud vẫn hỏi đồng ý mỗi ảnh theo `PolicyService`; khi lỗi/hủy, ảnh đã sinh trước đó còn trong lịch sử. Chưa có UI E2E thật do VS Code Electron bị chặn như trên.
 

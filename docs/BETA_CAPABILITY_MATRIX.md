@@ -55,3 +55,9 @@ Trạng thái tại lúc bắt đầu triển khai theo kế hoạch beta. “C�
 - Runware caption thiếu văn bản không còn dùng placeholder “Graphic asset”; adapter chuyển sang mô tả metadata cục bộ với nhãn và trạng thái chi phí phù hợp.
 - Ingress Runware không yêu cầu cloud consent cho hai tác vụ hiện chỉ chạy cục bộ. Kết quả hoàn tất nêu mode thực tế; caption fallback lưu metrics và báo rõ chỉ dùng metadata. Kiểm tra fixture xác nhận không upload, mask đúng kích thước và extension tăng chiều rộng.
 - Outpaint bằng model trong phạm vi final S08/F08 vẫn cần provider thật, bộ ảnh chất lượng và nghiệm thu UI. Không coi xử lý viền màu là đạt mục đó.
+
+### Cập nhật kế hoạch 4 mục — 07/12/2026
+
+- Tab Sinh ảnh có luồng 1–4 ảnh tuần tự, seed tăng dần, mỗi ảnh một session/DAG; gallery chọn ảnh để sửa. Đây là kiểm chứng mã và unit test, chưa có UI E2E trên VS Code thật cho bản mới.
+- Tab Chỉnh sửa stage kết quả để so sánh trước/sau rồi mới áp dụng; Copilot có 20 câu tiếng Việt offline cho parser sửa/xoá/di chuyển vật thể. Gemini live trên các câu này chưa được đo.
+- Bộ chấm chất lượng yêu cầu khai báo đủ nhóm task/provider/model, bảo toàn hash ảnh và hai phiếu chấm độc lập. Chưa có dataset có quyền sử dụng và người chấm nên không có kết quả quality accepted cho E6.

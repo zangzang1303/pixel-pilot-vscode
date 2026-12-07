@@ -48,5 +48,6 @@
     "minPairsPerGroup": 20,
     "minPassingPairs": 17
   },
+  "requiredGroups": [],
   "runs": []
 }

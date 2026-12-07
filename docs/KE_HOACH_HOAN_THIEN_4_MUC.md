@@ -120,7 +120,7 @@ Nếu thiếu thời gian, cắt theo thứ tự: G5 → D4 preview → D6 → C
 | G5 Lịch sử prompt | Xong sau bàn giao | Webview giữ 10 prompt gần nhất trong state phiên, kèm style; bấm để dùng lại |
 | E1, E2, E4, E5 | Xong | Tab Chỉnh sửa gọn theo nhóm; FLUX nhiều vùng 3 chế độ, **live 8 case + prompt xoá đã sửa**; lỗi thân thiện có nút hành động |
 | E3 Thống nhất preview | Xong sau bàn giao | Các công cụ tạo ảnh của tab Chỉnh sửa stage kết quả trong `PreviewService`, mở `CompareView`, rồi mới lưu file và node DAG khi bấm Áp dụng; SVG dùng PNG để so sánh |
-| E6 Bộ 10 ảnh | **Một phần** | `benchmark/flux-klein/` có 8 case chấm bằng mắt. Bộ `scripts/quality-eval.cjs` cần người chấm 60 cặp ảnh, chưa làm |
+| E6 Bộ 10 ảnh | **Một phần** | `benchmark/flux-klein/` có 8 case chạy live, chưa phải bộ nghiệm thu. Bộ chấm yêu cầu khai báo đủ nhóm task/provider/model, kiểm tra hash ảnh và hai phiếu chấm độc lập; hiện chưa có bộ 60 ảnh được phép dùng, đầu ra tương ứng và người chấm |
 | D1–D6 | Xong | Tab Dev Tools mới: nén có so sánh dung lượng, icon Web/Android/iOS (+ thẻ head), OCR mở editor, Image→Code 4 framework, batch thư mục. Test `test/devTools.test.cjs` |
 | C1 | Xong | Header chat có badge Gemini / Agent cơ bản kèm tooltip hướng dẫn thêm key |
 | C2 | Xong | Ô "Tự tìm vùng" trên Canvas, cộng thêm luồng chat: "xoá cái đèn" / "đổi chiếc ghế sang màu vàng" → Gemini khoanh vùng → đề xuất hiện trên Canvas để duyệt rồi mới chạy Klein. Recolor tóc/áo vẫn đi tool local; câu đối kháng và câu chỉ "cái này" không bị bắt |
@@ -128,7 +128,7 @@ Nếu thiếu thời gian, cắt theo thứ tự: G5 → D4 preview → D6 → C
 | C4 | Giữ như cũ | Đã có ToolRunCard / ConfirmationDialog |
 | C5 | Một phần | Bộ golden RulePlanner 120 câu giữ nguyên; thêm 20 câu tiếng Việt cho luồng sửa/xoá/di chuyển vật thể qua parser và các câu mơ hồ, đối kháng. Test offline PASS; chưa có đánh giá Gemini live |
 | Parser chat | Xong sau bàn giao | Hiểu `make the armchair yellow` và câu di chuyển Việt/Anh; chế độ di chuyển mở khung đích để người dùng tự kéo trước khi gọi Runware |
-| Đóng gói | Xong | `npm run test:e2e:vsix` PASS, và giờ chạy thêm Studio UI E2E trên bản đã cài. VSIX SHA-256 `F589FBA4A992AEFD80EB12FC5D461E3ECC9D636E8FFB2F795DDE6EA89ADCC430` |
+| Đóng gói | Đã tạo VSIX mới; chờ E2E | `npm run package:vsix` kiểm tra cấu trúc bản `dist/pixel-pilot-vscode-1.1.0.vsix`, SHA-256 `992C5BD88E60304C4D1E162BEE07D281A2C974CDA10476A7052B4F1CF274F7E3`. Install/UI E2E bản mới bị chặn bởi ACL Electron và tải dự phòng `EACCES` trong sandbox hiện tại |
 
 Chi phí Runware cả đợt (key nhóm): **$0.071**. Gemini: free tier.
 

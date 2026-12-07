@@ -3,9 +3,12 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { evaluateQualityManifest } = require('./quality-eval.cjs');
 
-function runKey(run) {
+function runKey(manifest, run, item, criteria) {
   return crypto.createHash('sha256').update(JSON.stringify([
-    run.itemId, run.task, run.provider, run.model, run.configSha256, run.outputSha256
+    manifest.dataset.id, manifest.dataset.revision, manifest.rubric.version,
+    item.id, item.sourceSha256, run.task, run.provider, run.model,
+    run.configSha256, run.outputSha256,
+    criteria.map(id => [id, manifest.rubric.criteria[id]])
   ])).digest('hex');
 }
 
@@ -31,6 +34,15 @@ function reviewSheet(manifest, raterId, datasetRoot) {
   if (manifest.dataset.rightsConfirmed !== true || !manifest.dataset.rightsSource?.trim()) {
     throw new Error('Dataset rights must be confirmed with a recorded source before review.');
   }
+  if (!Array.isArray(manifest.requiredGroups) || !manifest.requiredGroups.length) {
+    throw new Error('List the required task/provider/model groups before review.');
+  }
+  const runGroups = new Set(manifest.runs.map(run => JSON.stringify([run.task, run.provider, run.model])));
+  for (const group of manifest.requiredGroups) {
+    if (!group || !runGroups.has(JSON.stringify([group.task, group.provider, group.model]))) {
+      throw new Error('Every required task/provider/model group needs output runs before review.');
+    }
+  }
   const items = new Map((manifest.dataset.items || []).map(item => [item.id, item]));
   const seen = new Set();
   const reviews = manifest.runs.map(run => {
@@ -42,7 +54,7 @@ function reviewSheet(manifest, raterId, datasetRoot) {
     }
     verifyImage(datasetRoot, item.sourcePath, item.sourceSha256);
     verifyImage(datasetRoot, run.outputPath, run.outputSha256);
-    const key = runKey(run);
+    const key = runKey(manifest, run, item, criteria);
     if (seen.has(key)) throw new Error(`Duplicate run ${run.itemId}.`);
     seen.add(key);
     return {

@@ -11,9 +11,10 @@ The quality evaluator is intentionally separate from the Copilot intent accuracy
 - Exactly 40 `development` and 20 `holdout` items by default. Each has a unique ID, relative source path, SHA-256, and content group. Repeated image hashes and cross-split leakage fail validation.
 - A versioned rubric with criteria labels and `criteriaByTask`. Only applicable criteria are scored for each task.
 - Each holdout run binds the item, task, provider, model, configuration SHA-256, output path/hash, and two distinct rater IDs. Scores are integers 1–5 and severe failures are recorded explicitly.
+- `requiredGroups` lists every `task + provider + model` combination chosen for release acceptance. A missing group makes the report invalid, even if another group passes.
 - Rater outcome disagreement requires an adjudication decision and rationale.
 
-The default release threshold is 20 scored holdout pairs and at least 17 passing pairs for every task/provider/model group. A case passes only when both raters score every applicable criterion at least 4/5 and record no severe failure, unless a documented adjudication resolves a disagreement. Thresholds can be changed in the manifest only with a recorded product decision.
+The default release threshold is 20 scored holdout pairs and at least 17 passing pairs for every task/provider/model group. A case passes only when both raters score every applicable criterion at least 4/5 and record no severe failure, unless a documented adjudication resolves a disagreement. Changing a default threshold requires a non-empty `thresholdDecision` in the manifest.
 
 The validator resolves source and output paths inside the manifest directory, verifies file hashes, rejects duplicate cases, and does not upload images or contact providers. `report.json` is created exclusively; choose a new output path for each run.
 
@@ -26,7 +27,7 @@ node scripts/quality-review.cjs export path/to/manifest.json reviewer-a path/to/
 node scripts/quality-review.cjs export path/to/manifest.json reviewer-b path/to/reviewer-b.json
 ```
 
-Each sheet records the source/output paths, task-specific rubric, blank scores and blank `severeFailure`. Reviewers inspect the real image pairs and fill every applicable score from 1 to 5 plus `severeFailure: true` or `false`. Keep sheets separate until both are finished. The run key binds each rating to the source manifest's item, task, provider, model, configuration hash and output hash, so rerunning a model invalidates stale ratings.
+Each sheet records the source/output paths, task-specific rubric, blank scores and blank `severeFailure`. Reviewers inspect the real image pairs and fill every applicable score from 1 to 5 plus `severeFailure: true` or `false`. Keep sheets separate until both are finished. The run key binds each rating to the dataset revision, source hash, rubric version and criterion text, task, provider, model, configuration hash and output hash. Changing any of these invalidates stale ratings.
 
 Merge the two sheets, then evaluate the resulting manifest:
 
