@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { parseObjectEditIntent } = require('../out/services/copilot/ObjectEditIntent');
 const { toEnglishInstruction, looksEnglish } = require('../out/services/ai/RegionDetector');
+const { OBJECT_EDIT_VI_CASES } = require('../out/evals/copilot/objectEditDataset');
 
 test('object removal and edit requests are recognised in Vietnamese and English', () => {
   assert.deepEqual(parseObjectEditIntent('xoá cái đèn'), { mode: 'remove', object: 'cái đèn', instruction: '' });
@@ -65,4 +66,13 @@ test('no golden Copilot case that forbids tools is turned into an object edit', 
   const forbidden = cases.filter(item => item.expected?.forbidTools);
   assert.ok(forbidden.length > 0);
   for (const item of forbidden) assert.equal(parseObjectEditIntent(item.prompt), null, item.prompt);
+});
+
+test('20 Vietnamese Copilot object-edit cases keep named objects and reject ambiguous requests', () => {
+  assert.equal(OBJECT_EDIT_VI_CASES.length, 20);
+  assert.equal(new Set(OBJECT_EDIT_VI_CASES.map(item => item.id)).size, 20);
+  for (const item of OBJECT_EDIT_VI_CASES) {
+    const actual = parseObjectEditIntent(item.prompt);
+    assert.deepEqual(actual && { mode: actual.mode, object: actual.object }, item.expected, item.id);
+  }
 });

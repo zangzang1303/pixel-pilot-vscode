@@ -4,6 +4,7 @@ import {
   SettingsSidebar,
   ModelItem,
   GenerationSettings,
+  GenerationCandidate,
   LastGenerationInfo,
   StudioTab
 } from './components/SettingsSidebar';
@@ -15,6 +16,7 @@ import { ConfirmationDialog, ConfirmationDetails } from './components/copilot/Co
 import { CompareView } from './components/copilot/CompareView';
 import { vscode } from './utils/vscode';
 import { initialRunState, runReducer } from './state/runReducer';
+import { appendGenerationCandidate } from '../../src/shared/generationBatch';
 
 interface ChatMessage {
   id?: string;
@@ -58,6 +60,15 @@ interface HistoryNodeSummary {
   outputImageUri?: string;
 }
 
+interface GenerationBatch {
+  initialSessionId: string;
+  prompt: string;
+  model: ModelItem | string;
+  options: Record<string, unknown>;
+  total: number;
+  candidates: GenerationCandidate[];
+}
+
 const CANCELABLE_CANVAS_ACTIONS = new Set([
   'removeBackground', 'upscale', 'enhance', 'mask', 'canny', 'edgeDetection',
   'lineart', 'lineExtraction', 'depth', 'extend', 'recolor', 'styleTransfer',
@@ -93,9 +104,11 @@ export const App: React.FC = () => {
     cfgScale: 7.5,
     seed: Math.floor(Math.random() * 1000000),
     randomSeed: true,
+    imageCount: 1,
     engine: 'local'
   });
   const [lastGeneration, setLastGeneration] = useState<LastGenerationInfo | null>(null);
+  const [generationCandidates, setGenerationCandidates] = useState<GenerationCandidate[]>([]);
   const [llmStatus, setLlmStatus] = useState<{ provider: string; hasKey: boolean }>({ provider: 'local', hasKey: false });
 
   // Generation status
@@ -104,6 +117,7 @@ export const App: React.FC = () => {
   const [progressPercentage, setProgressPercentage] = useState<number | undefined>(undefined);
   const [canCancelGeneration, setCanCancelGeneration] = useState<boolean>(false);
   const activeGenerationRequestRef = useRef<string | null>(null);
+  const generationBatchRef = useRef<GenerationBatch | null>(null);
 
   // Action processing status (Edit & Dev Tools)
   const [isProcessingAction, setIsProcessingAction] = useState<boolean>(false);
@@ -236,7 +250,6 @@ export const App: React.FC = () => {
           if (isForeignGenerationEvent()) break;
           activeGenerationRequestRef.current = null;
           setCanCancelGeneration(false);
-          setIsGenerating(false);
           const isCurrentGeneration = message.sessionId === activeSessionIdRef.current &&
             message.nodeId === currentNodeIdRef.current;
           if (isCurrentGeneration) {
@@ -244,11 +257,36 @@ export const App: React.FC = () => {
             setSavedPath(vscode.isBrowserDemo() ? undefined : message.savedPath);
           }
           setSnippetInserted(isCurrentGeneration && Boolean(message.snippetInserted));
+          const batch = generationBatchRef.current;
+          const resultSeed = message.seed ?? (batch ? Number(batch.options.seed) + batch.candidates.length : undefined);
+          setLastGeneration({ model: message.model, latencyMs: message.latencyMs, costUsd: message.costUsd, seed: resultSeed });
+          if (batch) {
+            const advanced = appendGenerationCandidate(batch.total, Number(batch.options.seed), batch.candidates,
+              { sessionId: message.sessionId, dataUrl: message.dataUrl,
+                model: message.model, latencyMs: message.latencyMs, costUsd: message.costUsd, seed: resultSeed });
+            batch.candidates = advanced.candidates;
+            if (advanced.nextSeed !== undefined) {
+              const nextIndex = advanced.candidates.length;
+              const nextId = `generate-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+              activeGenerationRequestRef.current = nextId;
+              setCanCancelGeneration(!vscode.isBrowserDemo());
+              setProgressStatus(`Đang sinh ảnh ${nextIndex + 1}/${batch.total}...`);
+              setProgressPercentage(10);
+              vscode.postMessage({ command: 'generate', requestId: nextId, prompt: batch.prompt,
+                model: batch.model, sessionId: message.sessionId, nodeId: message.nodeId,
+                options: { ...batch.options, seed: advanced.nextSeed } });
+              break;
+            }
+            setGenerationCandidates([...batch.candidates]);
+            generationBatchRef.current = null;
+            if (batch.initialSessionId) vscode.postMessage({ command: 'switchSession', sessionId: batch.initialSessionId });
+          }
+          setIsGenerating(false);
           setProgressPercentage(100);
-          setLastGeneration({ model: message.model, latencyMs: message.latencyMs, costUsd: message.costUsd, seed: message.seed });
           // Fresh seed for the next run unless the user locked it.
           setSettings(prev => prev.randomSeed ? { ...prev, seed: Math.floor(Math.random() * 2147483647) } : prev);
-          setToast({ kind: 'success', message: vscode.isBrowserDemo()
+          setToast({ kind: 'success', message: batch
+            ? `Đã tạo ${batch.total} ảnh. Chọn một ảnh bên trái để chỉnh sửa.` : vscode.isBrowserDemo()
             ? 'Đã tạo ảnh bằng ComfyUI local. Dùng nút Tải ảnh để lưu vào máy.' : isCurrentGeneration
             ? (message.savedPath ? 'Đã tạo và lưu ảnh vào workspace.' : 'Đã tạo ảnh trong lịch sử Pixel Pilot.')
             : 'Ảnh mới đã được lưu ở một phiên khác trong danh sách.' });
@@ -256,28 +294,41 @@ export const App: React.FC = () => {
 
         case 'generationError':
           if (isForeignGenerationEvent()) break;
+          const failedBatchCount = generationBatchRef.current?.candidates.length || 0;
+          if (generationBatchRef.current) {
+            setGenerationCandidates([...generationBatchRef.current.candidates]);
+            generationBatchRef.current = null;
+          }
           activeGenerationRequestRef.current = null;
           setCanCancelGeneration(false);
           setIsGenerating(false);
           setProgressStatus('');
           setProgressPercentage(undefined);
-          setToast({ kind: 'error', message: message.message || 'Không thể tạo ảnh. Hãy kiểm tra model và máy chủ AI.',
+          setToast({ kind: 'error', message: `${message.message || 'Không thể tạo ảnh. Hãy kiểm tra model và máy chủ AI.'}${failedBatchCount ? ` ${failedBatchCount} ảnh trước đó đã lưu; chọn ảnh trong danh sách.` : ''}`,
             action: message.errorAction, actionLabel: message.errorActionLabel });
           break;
 
         case 'generationCancelled':
           if (isForeignGenerationEvent()) break;
+          const cancelledBatchCount = generationBatchRef.current?.candidates.length || 0;
+          if (generationBatchRef.current) {
+            setGenerationCandidates([...generationBatchRef.current.candidates]);
+            generationBatchRef.current = null;
+          }
           activeGenerationRequestRef.current = null;
           setCanCancelGeneration(false);
           setIsGenerating(false);
           setProgressStatus('');
           setProgressPercentage(undefined);
-          setToast({ kind: 'info', message: 'Đã hủy tạo ảnh; kết quả không được lưu vào lịch sử.' });
+          setToast({ kind: 'info', message: cancelledBatchCount
+            ? `Đã hủy; ${cancelledBatchCount} ảnh trước đó đã lưu và có thể chọn.`
+            : 'Đã hủy tạo ảnh; kết quả không được lưu vào lịch sử.' });
           break;
 
         case 'generationStatus':
           if (isForeignGenerationEvent()) break;
           if (message.state !== 'running') {
+            generationBatchRef.current = null;
             activeGenerationRequestRef.current = null;
             setCanCancelGeneration(false);
             setIsGenerating(false);
@@ -287,6 +338,7 @@ export const App: React.FC = () => {
 
         case 'generationConflict':
           if (isForeignGenerationEvent()) break;
+          generationBatchRef.current = null;
           activeGenerationRequestRef.current = null;
           setCanCancelGeneration(false);
           setIsGenerating(false);
@@ -486,6 +538,16 @@ export const App: React.FC = () => {
     vscode.setState({ ...vscode.getState(), promptHistory: nextHistory });
 
     const chosenModel = models.find((m) => m.key === selectedModel) || selectedModel;
+    const generationOptions = {
+      negativePrompt: negativePrompt.trim(), width: settings.width, height: settings.height,
+      steps: settings.steps, cfgScale: settings.cfgScale, seed: settings.seed,
+      engine: settings.engine, batchCount: settings.imageCount
+    };
+    generationBatchRef.current = settings.imageCount > 1
+      ? { initialSessionId: activeSessionId, prompt: submittedPrompt, model: chosenModel,
+        options: generationOptions, total: settings.imageCount, candidates: [] }
+      : null;
+    setGenerationCandidates([]);
     const requestId = `generate-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
     activeGenerationRequestRef.current = requestId;
     setIsGenerating(true);
@@ -500,15 +562,7 @@ export const App: React.FC = () => {
       model: chosenModel,
       sessionId: activeSessionId,
       nodeId: currentNodeId,
-      options: {
-        negativePrompt: negativePrompt.trim(),
-        width: settings.width,
-        height: settings.height,
-        steps: settings.steps,
-        cfgScale: settings.cfgScale,
-        seed: settings.seed,
-        engine: settings.engine,
-      }
+      options: generationOptions
     });
   };
 
@@ -679,6 +733,11 @@ export const App: React.FC = () => {
         hasApiKey={hasApiKey}
         apiKeyMasked={apiKeyMasked}
         lastGeneration={lastGeneration}
+        generationCandidates={generationCandidates}
+        onSelectGenerationCandidate={(sessionId) => {
+          vscode.postMessage({ command: 'switchSession', sessionId });
+          setActiveTab('edit');
+        }}
         llmStatus={llmStatus}
         onBatchFolder={() => vscode.postMessage({ command: 'batchProcessFolder' })}
       />}

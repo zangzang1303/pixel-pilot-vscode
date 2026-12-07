@@ -116,7 +116,7 @@ Nếu thiếu thời gian, cắt theo thứ tự: G5 → D4 preview → D6 → C
 | Mục | Trạng thái | Bằng chứng |
 |---|---|---|
 | K1, K2 | Xong | Gemini chuyển sang `gemini-flash-lite-latest`, tự lùi sang model khác khi gặp 404/503. `runware:100@1` chạy được với credit trial |
-| G1–G4, G6 | Xong | Chọn engine Local/Cloud, giữ seed, thẻ kết quả gần nhất, "Chỉnh sửa ảnh này →" |
+| G1–G4, G6 | Xong phần mã | Chọn engine Local/Cloud, giữ seed, sinh 1–4 ảnh lần lượt với seed riêng; mỗi ảnh có session/DAG riêng và có thể chọn để chỉnh sửa. UI E2E thật chưa chạy được trong sandbox hiện tại |
 | G5 Lịch sử prompt | Xong sau bàn giao | Webview giữ 10 prompt gần nhất trong state phiên, kèm style; bấm để dùng lại |
 | E1, E2, E4, E5 | Xong | Tab Chỉnh sửa gọn theo nhóm; FLUX nhiều vùng 3 chế độ, **live 8 case + prompt xoá đã sửa**; lỗi thân thiện có nút hành động |
 | E3 Thống nhất preview | Xong sau bàn giao | Các công cụ tạo ảnh của tab Chỉnh sửa stage kết quả trong `PreviewService`, mở `CompareView`, rồi mới lưu file và node DAG khi bấm Áp dụng; SVG dùng PNG để so sánh |
@@ -126,7 +126,7 @@ Nếu thiếu thời gian, cắt theo thứ tự: G5 → D4 preview → D6 → C
 | C2 | Xong | Ô "Tự tìm vùng" trên Canvas, cộng thêm luồng chat: "xoá cái đèn" / "đổi chiếc ghế sang màu vàng" → Gemini khoanh vùng → đề xuất hiện trên Canvas để duyệt rồi mới chạy Klein. Recolor tóc/áo vẫn đi tool local; câu đối kháng và câu chỉ "cái này" không bị bắt |
 | C3 | Xong | Chip gợi ý theo trạng thái (có/không có ảnh); chip mẫu chỉ điền vào ô nhập |
 | C4 | Giữ như cũ | Đã có ToolRunCard / ConfirmationDialog |
-| C5 | Một phần | Bộ golden 120 câu giữ nguyên; thêm test bảo đảm mọi câu `forbidTools` không thành thao tác chỉnh ảnh |
+| C5 | Một phần | Bộ golden RulePlanner 120 câu giữ nguyên; thêm 20 câu tiếng Việt cho luồng sửa/xoá/di chuyển vật thể qua parser và các câu mơ hồ, đối kháng. Test offline PASS; chưa có đánh giá Gemini live |
 | Parser chat | Xong sau bàn giao | Hiểu `make the armchair yellow` và câu di chuyển Việt/Anh; chế độ di chuyển mở khung đích để người dùng tự kéo trước khi gọi Runware |
 | Đóng gói | Xong | `npm run test:e2e:vsix` PASS, và giờ chạy thêm Studio UI E2E trên bản đã cài. VSIX SHA-256 `F589FBA4A992AEFD80EB12FC5D461E3ECC9D636E8FFB2F795DDE6EA89ADCC430` |
 

@@ -44,6 +44,7 @@ export interface GenerationSettings {
   cfgScale: number;
   seed: number;
   randomSeed: boolean;
+  imageCount: 1 | 2 | 3 | 4;
   /** local = InvokeAI/ComfyUI on this machine; cloud = Runware FLUX.1 schnell. */
   engine: 'local' | 'cloud';
 }
@@ -53,6 +54,11 @@ export interface LastGenerationInfo {
   latencyMs?: number;
   costUsd?: number;
   seed?: number;
+}
+
+export interface GenerationCandidate extends LastGenerationInfo {
+  sessionId: string;
+  dataUrl: string;
 }
 
 export type StudioTab = 'generate' | 'edit' | 'dev' | 'chat';
@@ -94,6 +100,8 @@ interface SettingsSidebarProps {
   hasApiKey?: boolean;
   apiKeyMasked?: string;
   lastGeneration?: LastGenerationInfo | null;
+  generationCandidates?: GenerationCandidate[];
+  onSelectGenerationCandidate?: (sessionId: string) => void;
   /** Vision LLM used by OCR, image-to-code and Copilot. */
   llmStatus?: { provider: string; hasKey: boolean };
   onBatchFolder?: () => void;
@@ -177,6 +185,8 @@ export const SettingsSidebar: React.FC<SettingsSidebarProps> = ({
   hasApiKey,
   apiKeyMasked,
   lastGeneration,
+  generationCandidates = [],
+  onSelectGenerationCandidate,
   llmStatus = { provider: 'local', hasKey: false },
   onBatchFolder
 }) => {
@@ -467,6 +477,19 @@ export const SettingsSidebar: React.FC<SettingsSidebarProps> = ({
                   Random
                 </button>
               </div>
+              <div className="flex items-center justify-between gap-2 text-xs text-slate-300 pt-1">
+                <label htmlFor="generation-image-count">Số ảnh</label>
+                <select id="generation-image-count" value={settings.imageCount}
+                  onChange={event => setSettings(prev => ({ ...prev, imageCount: Number(event.target.value) as 1 | 2 | 3 | 4 }))}
+                  className="rounded border border-slate-700 bg-slate-900 px-2 py-1 text-slate-200">
+                  {[1, 2, 3, 4].map(count => <option key={count} value={count}>{count}</option>)}
+                </select>
+              </div>
+              {settings.imageCount > 1 && (
+                <p className="text-[10px] text-slate-500">Seed tăng 1 cho mỗi ảnh; {cloud
+                  ? `cloud ước tính khoảng $${(settings.imageCount * 0.001).toFixed(3)} và xác nhận từng ảnh`
+                  : 'local chạy lần lượt'}.</p>
+              )}
             </div>
 
             {/* Action Buttons */}
@@ -500,6 +523,18 @@ export const SettingsSidebar: React.FC<SettingsSidebarProps> = ({
                       className="flex-1 rounded-lg bg-purple-600/80 hover:bg-purple-500 px-2 py-1 text-white font-semibold">Chỉnh sửa ảnh này →</button>
                   )}
                 </div>
+              </div>
+            )}
+            {generationCandidates.length > 0 && !isGenerating && (
+              <div aria-label="Các ảnh vừa sinh" className="grid grid-cols-2 gap-2">
+                <span className="col-span-2 text-[11px] font-semibold text-slate-300">Chọn ảnh để chỉnh sửa</span>
+                {generationCandidates.map((candidate, index) => (
+                  <button key={candidate.sessionId} type="button" title={`Chọn ảnh ${index + 1} để chỉnh sửa`} onClick={() => onSelectGenerationCandidate?.(candidate.sessionId)}
+                    className="overflow-hidden rounded-lg border border-slate-700 bg-slate-900 text-left hover:border-indigo-400">
+                    <img src={candidate.dataUrl} alt={`Ảnh sinh ${index + 1}`} className="h-20 w-full object-cover" />
+                    <span className="block truncate px-1.5 py-1 text-[10px] text-slate-300">Ảnh {index + 1} · seed {candidate.seed ?? '?'}</span>
+                  </button>
+                ))}
               </div>
             )}
             {isGenerating && supportsGenerationCancellation && (

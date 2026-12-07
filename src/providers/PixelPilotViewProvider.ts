@@ -183,7 +183,8 @@ export class PixelPilotViewProvider implements vscode.WebviewViewProvider {
       console.warn('[PixelPilot] Generated image was cached but workspace export failed:', error);
     }
     this.broadcastSessionState();
-    if (savedPath && this.sessionManager.getActiveSession()?.sessionId === session.sessionId) {
+    if (savedPath && this.sessionManager.getActiveSession()?.sessionId === session.sessionId &&
+        !(typeof params?.batchCount === 'number' && params.batchCount > 1)) {
       try {
         snippetInserted = await FileSystemUtils.autoInsertImageSnippet(savedPath, prompt.substring(0, 30));
       } catch (error) {

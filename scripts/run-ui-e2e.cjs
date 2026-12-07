@@ -133,6 +133,13 @@ async function main() {
       const actualClass = await cdp.evaluate(expression(`const button = [...doc.querySelectorAll('button')].find(item => item.title === ${JSON.stringify(title)}); return button?.className || '';`), sessionId);
       assert.ok(actualClass.split(/\s+/).includes(activeClass), `${label} tab should become active after clicking; classes: ${actualClass}`);
     }
+    await cdp.evaluate(expression(`doc.querySelector('button[title=${JSON.stringify(tabs[0][1])}]').click(); return true;`), sessionId);
+    await delay(50);
+    await cdp.evaluate(expression("const select = doc.querySelector('#generation-image-count'); Object.getOwnPropertyDescriptor(doc.defaultView.HTMLSelectElement.prototype, 'value').set.call(select, '3'); select.dispatchEvent(new Event('change', { bubbles: true })); return true;"), sessionId);
+    await delay(50);
+    const batchCountVisible = await cdp.evaluate(expression("return doc.querySelector('#generation-image-count')?.value === '3' && doc.body.textContent.includes('Seed tăng 1 cho mỗi ảnh');"), sessionId);
+    assert.equal(batchCountVisible, true, 'Generate tab should allow choosing 1–4 candidates and explain seed progression.');
+    await cdp.evaluate(expression("const select = doc.querySelector('#generation-image-count'); Object.getOwnPropertyDescriptor(doc.defaultView.HTMLSelectElement.prototype, 'value').set.call(select, '1'); select.dispatchEvent(new Event('change', { bubbles: true })); return true;"), sessionId);
     // Supply a deterministic image through the same message consumed by the
     // React webview, then exercise its image-dependent controls in Electron.
     const image = await sharp({ create: { width: 128, height: 128, channels: 4, background: '#4477aa' } }).png().toBuffer();

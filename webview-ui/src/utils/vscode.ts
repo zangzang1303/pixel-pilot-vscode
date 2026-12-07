@@ -216,10 +216,12 @@ class VSCodeWrapper {
         void this.api('/api/generate', { prompt: message.prompt, negativePrompt: message.options?.negativePrompt,
           width: message.options?.width, height: message.options?.height })
           .then(result => {
-            this.saveImage(result.image, 'generate', message.sessionId || this.activeSessionId);
+            const generatedSessionId = `browser-generate-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+            this.newSession(generatedSessionId);
+            this.saveImage(result.image, 'generate', generatedSessionId);
             this.emit({ command: 'generationComplete', dataUrl: result.image,
-              sessionId: message.sessionId || this.activeSessionId,
-              nodeId: this.sessions.get(message.sessionId || this.activeSessionId)?.currentNodeId });
+              sessionId: generatedSessionId, nodeId: this.sessions.get(generatedSessionId)?.currentNodeId,
+              model: 'ComfyUI local', seed: message.options?.seed });
           })
           .catch(error => this.emit({ command: 'generationError', message: error instanceof Error ? error.message : String(error) }));
         break;

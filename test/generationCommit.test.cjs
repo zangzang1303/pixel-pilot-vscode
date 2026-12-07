@@ -72,3 +72,20 @@ test('failed or empty generation leaves sessions unchanged', async () => {
   assert.equal(sessions.getAllSessions().length, 1);
   assert.equal(sessions.getActiveSession().sessionId, current.sessionId);
 });
+
+test('sequential batch candidates remain separate selectable sessions with their seeds', async () => {
+  const sessions = new SessionManager();
+  sessions.createSession('source.png');
+  let index = 0;
+  const service = new GenerationCommitService(sessions, { saveToCache: async () => `candidate-${++index}.png` });
+  const generated = [];
+  for (const seed of [41, 42, 43]) {
+    const session = await service.commit(service.capture(), 'three kites', result, { seed, batchCount: 3 });
+    generated.push(session);
+  }
+  assert.equal(new Set(generated.map(session => session.sessionId)).size, 3);
+  assert.equal(sessions.getActiveSession().sessionId, generated[2].sessionId);
+  assert.deepEqual(generated.map(session => session.nodes[session.rootNodeId].params.seed), [41, 42, 43]);
+  sessions.setActiveSession(generated[0].sessionId);
+  assert.equal(sessions.getActiveSession().nodes[generated[0].rootNodeId].outputImageUri, 'candidate-1.png');
+});
