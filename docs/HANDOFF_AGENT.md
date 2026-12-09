@@ -117,7 +117,8 @@ npm run test:e2e:vsix                 # đóng gói, cài profile cô lập và 
 
 ### Web demo (09/12/2026)
 
-- `web-demo/server.cjs` (Node `http`, không thêm dependency) phục vụ `web-demo/public/` (HTML/CSS/JS thuần, không có bước build) và 3 API: `/api/detect` (Gemini), `/api/copilot` (parser + Gemini), `/api/edit` (FLUX.3 Klein qua `RunwareAdapter.editRegions`). Tất cả gọi code đã build trong `out/`.
-- Key chỉ ở server. Có mã truy cập `DEMO_ACCESS_CODE` (bắt buộc khi công khai, khoá IP sau 8 lần sai), ngân sách/ngày, lượt/người/ngày, ảnh thu nhỏ về 1024px, ảnh luôn được giải mã lại bằng Sharp (không nhận đường dẫn file). Chi tiết: `web-demo/README.md`.
+- `web-demo/server.cjs` (Node `http`, không thêm dependency) là router mỏng; logic nằm ở `web-demo/lib/` (`core.cjs`: cấu hình, mã truy cập, ngân sách, giải mã ảnh; `tools.cjs`: các handler; `zip.cjs`). Frontend `web-demo/public/` (HTML/CSS + ES module trong `js/`, không có bước build) có đủ 4 tab. API: `/api/generate`, `/api/tool` (công cụ Runware và Sharp), `/api/detect`, `/api/compress`, `/api/icons`, `/api/ocr`, `/api/code`, `/api/batch`, `/api/copilot`, `/api/copilot/run`, và `/api/edit` (giữ cho tương thích). Tất cả gọi code đã build trong `out/`; prompt OCR và Image→Code dùng chung qua `src/services/ai/visionTasks.ts`.
+- Khi làm web demo đã phát hiện và sửa 2 lỗi trong `RunwareAdapter` (lỗi này cũng ảnh hưởng extension): replaceBackground/style/enhance thiếu `width`/`height` (Runware yêu cầu bội số 64), và vectorize thiếu model `recraft:1@1`.
+- Key chỉ ở server. Có mã truy cập `DEMO_ACCESS_CODE` (bắt buộc khi công khai, khoá IP sau 8 lần sai), ngân sách/ngày, lượt/người/ngày (`DEMO_RUNS_PER_USER`, mặc định 15), ảnh thu nhỏ về 1024px, ảnh luôn được giải mã lại bằng Sharp (không nhận đường dẫn file). Chi tiết: `web-demo/README.md`.
 - Test: `test/webDemo.test.cjs` (key giả, `DEMO_NO_DOTENV=1`, không gọi provider). Đã chạy thật một lượt qua giao diện: FLUX 9.3 s, $0.0036; Copilot "xoá cái đèn" 2.5 s.
 - Deploy: `render.yaml` (Render Blueprint, gói free). Chưa deploy: cần tài khoản Render của nhóm và push code.

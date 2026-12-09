@@ -247,7 +247,7 @@ export class RulePlanner {
     context: PlannerContext
   ): PlanStep | null {
     // 1. Remove background / Cutout
-    if (/(?:tách\s+nền|tach\s+nen|xóa\s+phông|xoa\s+phong|tách\s+phông|tach\s+phong|cutout|remove\s+(?:the\s+)?background)/i.test(stepStr)) {
+    if (/(?:(?:tách|tach|xóa|xoá|xoa|bỏ|loại\s+bỏ)\s+(?:phông\s+nền|phông|phong\s+nen|phong|nền|nen)(?![\p{L}\p{M}])|cutout|remove\s+(?:the\s+)?background)/iu.test(stepStr)) {
       return {
         stepId,
         toolName: 'image.remove_background',
@@ -316,6 +316,6 @@ export class RulePlanner {
   }
 
   private static isExplicitImperativeEdit(text: string): boolean {
-    return /^(?:hãy\s+|làm\s+ơn\s+|please\s+)?(?:tách\s+nền|xóa\s+phông|đổi\s+màu|phóng\s+to|upscale|cutout|recolor|remove\s+background)/i.test(text);
+    return /^(?:hãy\s+|làm\s+ơn\s+|please\s+)?(?:tách\s+nền|xóa\s+phông|xoá\s+phông|xóa\s+nền|xoá\s+nền|đổi\s+màu|phóng\s+to|upscale|cutout|recolor|remove\s+background)/i.test(text);
   }
 }

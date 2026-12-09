@@ -23,7 +23,7 @@ Tab Sinh ảnh có thể tạo 1–4 ảnh lần lượt với seed riêng và c
 
 ## Dùng thử trên web
 
-[web-demo/](web-demo/README.md) là bản dùng thử trên trình duyệt cho giảng viên và nhóm: khoanh vùng Sửa/Di chuyển/Xoá, Gemini tự tìm vùng, Copilot tiếng Việt và FLUX.3 Klein, không cần cài VS Code. Key nằm ở server; người dùng nhập mã truy cập; có giới hạn lượt và ngân sách mỗi ngày. Chạy trên máy: `npm run demo:web`. Deploy lên Render theo `render.yaml` và [hướng dẫn](web-demo/README.md).
+[web-demo/](web-demo/README.md) là bản dùng thử trên trình duyệt cho giảng viên và nhóm, có đủ 4 tab (Sinh ảnh, Chỉnh sửa gồm FLUX.3 Klein nhiều vùng, Dev Tools, Copilot tiếng Việt), không cần cài VS Code. Key nằm ở server; người dùng nhập mã truy cập; có giới hạn lượt và ngân sách mỗi ngày. Chạy trên máy: `npm run demo:web`. Deploy lên Render theo `render.yaml` và [hướng dẫn](web-demo/README.md).
 
 ## Chạy từ mã nguồn
 

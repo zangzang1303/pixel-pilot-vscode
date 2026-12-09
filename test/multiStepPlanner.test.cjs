@@ -434,3 +434,13 @@ test('same plan ID cannot execute concurrently in two sessions', async () => {
   }
   assert.equal((await first).stepResults.first.artifactId, 'art-first');
 });
+
+test('background removal accepts common Vietnamese phrasings without stealing object removal', () => {
+  for (const text of ['xoá nền rồi phóng to', 'xóa nền rồi phóng to', 'bỏ nền', 'xoá phông nền', 'remove background']) {
+    const plan = RulePlanner.plan(text, { currentImageId: 'img_test' });
+    assert.equal(plan.intent, 'edit', text);
+    assert.equal(plan.steps[0].toolName, 'image.remove_background', text);
+  }
+  assert.deepEqual(RulePlanner.plan('xoá nền rồi phóng to', { currentImageId: 'img_test' }).steps.map(s => s.toolName), ['image.remove_background', 'upscale_image']);
+  assert.notEqual(RulePlanner.plan('xoá cái đèn', { currentImageId: 'img_test' }).steps[0]?.toolName, 'image.remove_background');
+});
