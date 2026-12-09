@@ -536,7 +536,7 @@ export class PixelPilotViewProvider implements vscode.WebviewViewProvider {
             const friendly = describeProviderError(err);
             this.postToWebview({ command: 'generationError', requestId: clientRequestId, message: friendly.message,
               errorCode: friendly.code, errorAction: friendly.action, errorActionLabel: friendly.actionLabel, detail: friendly.detail });
-            if (friendly.code === 'unknown') vscode.window.showErrorMessage(`Lỗi sinh ảnh: ${friendly.message}`);
+            // The webview shows this error as a toast with its action; a native notification would repeat it.
           }
         }
         break;

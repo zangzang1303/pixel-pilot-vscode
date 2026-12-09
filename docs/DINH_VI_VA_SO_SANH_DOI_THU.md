@@ -1,6 +1,6 @@
 # Định vị Pixel Pilot và so sánh đối thủ
 
-> Cập nhật: 06/12/2026. Trả lời góp ý của giảng viên hướng dẫn: (1) ứng dụng định vị so với sản phẩm nào trong danh sách; (2) tích hợp FLUX.3 Klein (Runware) với chỉnh sửa theo bounding box.
+> Cập nhật: 09/12/2026. Trả lời góp ý của giảng viên hướng dẫn: (1) ứng dụng định vị so với sản phẩm nào trong danh sách; (2) tích hợp FLUX.3 Klein (Runware) với chỉnh sửa theo bounding box.
 
 ## 1. Định vị
 
@@ -33,12 +33,12 @@ Trong danh sách tham khảo, Pixel Pilot thuộc nhóm **"2. Thiết kế nhanh
 
 | Sản phẩm | Hình thức | Giá tham khảo (USD) |
 |---|---|---|
-| **Pixel Pilot + FLUX.3 Klein** | Trả theo lần chạy (Runware) | ≈ $0.0012 (512²) · $0.0024 (1024²) · $0.0132 (2048²) mỗi lần sửa; tính năng local miễn phí |
+| **Pixel Pilot + FLUX.3 Klein** | Trả theo lần chạy (Runware) | Đo thật: **$0.0036** mỗi lần sửa ảnh 1024px, $0.0261 với ảnh 4K (gửi đi ở 2048px). Bảng giá niêm yết của Runware: ≈ $0.0024 cho 1024²; số đo cao hơn, nguyên nhân chưa xác minh (có thể ảnh tham chiếu đầu vào cũng bị tính phí). Tính năng local miễn phí |
 | Canva Pro | Thuê bao | ≈ $15/tháng hoặc $120/năm (thay đổi theo khu vực) |
 | Photoroom Pro | Thuê bao | $12.99/tháng hoặc ≈ $89.99/năm |
 | Photoshop (Creative Cloud Pro) | Thuê bao | $69.99/tháng (gói năm, trả tháng) |
 
-Với một lập trình viên sửa khoảng 200 ảnh 1024px mỗi tháng, chi phí FLUX.3 Klein ≈ 200 × $0.0024 ≈ **$0.48/tháng**, thấp hơn nhiều so với các thuê bao trên. Lưu ý: Runware yêu cầu tài khoản đã nạp tối thiểu $5 (hoặc đã có hoá đơn) mới cho chạy model bên ngoài như FLUX.
+Với một lập trình viên sửa khoảng 200 ảnh 1024px mỗi tháng, chi phí FLUX.3 Klein ≈ 200 × $0.0036 ≈ **$0.72/tháng** (theo số đo thật), thấp hơn nhiều so với các thuê bao trên. Lưu ý: Runware yêu cầu tài khoản đã nạp tối thiểu $5 (hoặc đã có hoá đơn) mới cho chạy model bên ngoài như FLUX.
 
 Nguồn giá (kiểm tra lại trên trang chính thức trước khi bảo vệ):
 [Runware FLUX.3 Klein](https://runware.ai/docs/models/bfl-flux-3-image-klein) ·
@@ -62,9 +62,11 @@ Nguồn giá (kiểm tra lại trên trang chính thức trước khi bảo vệ
 
 Chạy: `npm run compile && node scripts/benchmark-flux-klein.cjs --budget 0.10`. Kết quả, ảnh trước/sau và đánh giá nằm ở `benchmark/flux-klein/2026-12-06T11-03-22/` (`summary.md`, `contact-sheet.jpg`, `remove-v2-compare.jpg`). Toàn bộ phiên đo tốn **$0.067**, gồm cả 2 ảnh cảnh được sinh bằng Klein.
 
+Cột Canva để trống vì nhóm **chưa đo tay**; chỉ điền khi có số đo thật (thời gian, số bước). Điểm chất lượng là đánh giá bằng mắt của nhóm, chưa phải chấm độc lập hai người (E6).
+
 | Case | Pixel Pilot (FLUX.3 Klein): thời gian / chi phí | Canva: thời gian / số bước | Chất lượng (1–5) |
 |---|---|---|---|
-| Đổi màu đồ vật (ghế → xanh navy nhung) | 13.8 s / $0.0036 | *(nhóm đo tay)* | 5: đúng màu, giữ dáng và ánh sáng |
+| Đổi màu đồ vật (ghế → xanh navy nhung) | 13.8 s / $0.0036 | *(chưa đo)* | 5: đúng màu, giữ dáng và ánh sáng |
 | Đổi chất liệu (bàn gỗ → đá marble) | 10.8 s / $0.0036 | | 5 |
 | Sửa 2 đối tượng cùng lúc (ghế + tranh) | 10.5 s / $0.0036 | | 5 |
 | Di chuyển đối tượng (cốc) | 10.4 s / $0.0036 | | 4: đúng vị trí đích, dịch chuyển nhỏ |
@@ -75,6 +77,11 @@ Chạy: `npm run compile && node scripts/benchmark-flux-klein.cjs --budget 0.10`
 
 **Bài học khi tích hợp:** prompt dạng mệnh lệnh ("Remove `<lamp>`") khiến Klein bỏ qua thao tác xoá. Prompt mô tả kết quả cuối cùng ("`<lamp>` is gone: where it was there is only the surrounding background") cho kết quả xoá sạch, nối nền liền mạch. `buildFluxRegionPrompt` đã chuyển sang cách viết này và có unit test khoá lại.
 
-**So với giá đối thủ:** một lần sửa ảnh 1024px tốn khoảng $0.0036, tức khoảng 90 đồng. Canva Pro khoảng $15/tháng, Photoshop khoảng $23/tháng. Với $1 nhóm sửa được khoảng 270 ảnh, trả theo lượt dùng, không cần thuê bao.
+**So với giá đối thủ:** một lần sửa ảnh 1024px tốn khoảng $0.0036, tức khoảng 90 đồng. Canva Pro khoảng $15/tháng, Photoroom Pro $12.99/tháng, Photoshop trong Creative Cloud Pro $69.99/tháng (bảng mục 3). Với $1 nhóm sửa được khoảng 270 ảnh, trả theo lượt dùng, không cần thuê bao.
 
 Rubric chất lượng: (a) đúng yêu cầu, (b) giữ nguyên vùng ngoài box, (c) đường nối/ánh sáng tự nhiên, (d) tốc độ.
+
+## 6. Bằng chứng bổ sung (09/12/2026)
+
+- Copilot sửa/xoá/di chuyển đối tượng bằng câu lệnh tiếng Việt: parser 20/20 ở cả 5 lần chạy live; Gemini khoanh đúng mọi đối tượng có trong ảnh, đôi khi khoanh nhầm khi đối tượng vắng mặt (3/12 lượt) nên người dùng luôn duyệt khung. Xem `evals/copilot/OBJECT_EDIT_LIVE.md`.
+- Báo cáo tổng hợp gửi giảng viên: [BAO_CAO_HOAN_THIEN_THEO_GOP_Y.html](BAO_CAO_HOAN_THIEN_THEO_GOP_Y.html) (bản PDF cùng tên).

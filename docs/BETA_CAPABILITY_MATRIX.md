@@ -61,3 +61,10 @@ Trạng thái tại lúc bắt đầu triển khai theo kế hoạch beta. “C�
 - Tab Sinh ảnh có luồng 1–4 ảnh tuần tự, seed tăng dần, mỗi ảnh một session/DAG; gallery chọn ảnh để sửa. Đây là kiểm chứng mã và unit test, chưa có UI E2E trên VS Code thật cho bản mới.
 - Tab Chỉnh sửa stage kết quả để so sánh trước/sau rồi mới áp dụng; Copilot có 20 câu tiếng Việt offline cho parser sửa/xoá/di chuyển vật thể. Gemini live trên các câu này chưa được đo.
 - Bộ chấm chất lượng yêu cầu khai báo đủ nhóm task/provider/model, bảo toàn hash ảnh và hai phiếu chấm độc lập. Chưa có dataset có quyền sử dụng và người chấm nên không có kết quả quality accepted cho E6.
+
+### Cập nhật 09/12/2026
+
+- Copilot sửa/xoá/di chuyển đối tượng: đã đo live bằng `scripts/eval-object-edit-live.cjs` (Gemini free tier), 20 câu × 5 lần. Parser 20/20 mọi lần; đối tượng có trong ảnh luôn được khoanh đúng (IoU 0.69–0.96); đối tượng vắng mặt bị khoanh nhầm 3/12 lượt sau khi siết prompt tìm vùng. Trạng thái: **Live smoke passed**, chưa phải quality accepted. Kết quả: `evals/copilot/OBJECT_EDIT_LIVE.md`.
+- Sinh 1–4 ảnh, lịch sử prompt G5 và đề xuất di chuyển của Copilot nay có UI E2E trên VS Code thật. `npm run test:e2e:vsix` PASS với VSIX SHA-256 `8BDD0CBA867AAE37B6852D9928E9AD390F5153283F9DAF1B98B111F4D24305D6`.
+- Lỗi "ComfyUI chưa sẵn sàng" được map thành `local_server_offline` kèm nút chẩn đoán; bỏ thông báo native trùng với toast trong webview.
+- E6 vẫn chưa có dataset có quyền dùng và người chấm, nên không có mục nào ở trạng thái quality accepted.

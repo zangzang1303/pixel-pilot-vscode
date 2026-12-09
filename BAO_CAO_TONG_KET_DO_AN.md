@@ -1,5 +1,7 @@
 # 🎓 BÁO CÁO TỔNG KẾT ĐỒ ÁN TỐT NGHIỆP / NGHIÊN CỨU KHOA HỌC
 
+> **Cập nhật 09/12/2026:** tài liệu này là báo cáo tổng kết cũ (28/10/2026), các số liệu bên dưới chưa cập nhật. Dùng [báo cáo hoàn thiện theo góp ý](docs/BAO_CAO_HOAN_THIEN_THEO_GOP_Y.html) và [kịch bản demo mới](docs/DEFENSE_GUIDE.md).
+
 > **Lưu ý lịch sử (28/10/2026):** Các khẳng định về chất lượng, bảo vệ da 100%, tốc độ và chi phí trong báo cáo này phản ánh nội dung nghiên cứu tại thời điểm soạn; chưa được xác minh lại cho bản VSIX hiện tại. Đối chiếu [tiến độ triển khai](docs/COPILOT_IMPLEMENTATION_PROGRESS.md) và [release evidence](docs/COPILOT_RELEASE_EVIDENCE.md) trước khi trình bày như tính năng đã nghiệm thu.
 
 ---

@@ -18,7 +18,11 @@ export function buildDetectionPrompt(query: string): string {
     'Each item: {"box_2d": [ymin, xmin, ymax, xmax], "label": "..."}.',
     // The label becomes the region description in the English Klein prompt, so translate it.
     'The label is a short English noun phrase describing what you see, e.g. "brass floor lamp with white shade", even when the request is in another language.',
-    'Coordinates are integers normalized to 0-1000. Return [] if nothing matches.'
+    'Coordinates are integers normalized to 0-1000.',
+    // Live eval: asked for a vase that was not there, the model boxed the cup instead. A wrong box
+    // leads to editing the wrong object, so an empty answer is preferred over a guess.
+    'Be strict: include an object only if it really is the requested kind of object and satisfies any position given.',
+    'Never substitute a different kind of object (a cup is not a vase). If nothing matches, return [].'
   ].join(' ');
 }
 

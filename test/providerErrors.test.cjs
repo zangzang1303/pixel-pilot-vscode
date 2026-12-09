@@ -19,6 +19,10 @@ test('provider errors map to friendly Vietnamese messages with a next step', () 
   const offline = describeProviderError('connect ECONNREFUSED 127.0.0.1:8188');
   assert.equal(offline.code, 'local_server_offline');
   assert.equal(offline.action, 'diagnoseSetup');
+  // ComfyUIAdapter's own "not ready" error gets the same Setup Doctor action instead of "unknown".
+  const notReady = describeProviderError(new Error('ComfyUI hoặc model Stable Diffusion 1.5 chưa sẵn sàng'));
+  assert.equal(notReady.code, 'local_server_offline');
+  assert.equal(notReady.action, 'diagnoseSetup');
   assert.equal(describeProviderError('FLUX region edit is unavailable while Pixel Pilot offline mode is enabled.').code, 'offline_mode');
   assert.equal(describeProviderError('Cloud operation was not approved.').code, 'consent_denied');
   const unknown = describeProviderError('Something odd');

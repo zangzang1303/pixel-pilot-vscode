@@ -798,7 +798,7 @@ export const App: React.FC = () => {
       {toast && (
         <div role="status" aria-live="polite" className={`fixed bottom-5 right-5 z-50 flex max-w-sm items-start gap-3 rounded-xl border px-4 py-3 text-sm shadow-2xl backdrop-blur ${toast.kind === 'error' ? 'border-rose-400/30 bg-rose-950/95 text-rose-100' : toast.kind === 'success' ? 'border-emerald-400/30 bg-emerald-950/95 text-emerald-100' : 'border-sky-400/30 bg-sky-950/95 text-sky-100'}`}>
           {toast.kind === 'error' ? <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /> : <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />}
-          <span className="leading-5">
+          <span className="min-w-0 break-words leading-5">
             {toast.message}
             {toast.action && toast.actionLabel && (
               <button type="button" className="mt-2 block rounded border border-current/40 px-2 py-0.5 text-xs font-semibold hover:bg-white/10"

@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pixel Pilot · Dùng thử</title>
+<meta name="description" content="Dùng thử Pixel Pilot trên web: khoanh vùng trên ảnh rồi sửa, di chuyển hoặc xoá đối tượng bằng FLUX.3 Klein; Gemini tự tìm vùng theo câu lệnh tiếng Việt.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="2" width="28" height="28" rx="8" fill="#7c5cff"/><path d="M9 22V10h7a4 4 0 0 1 0 8h-4" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><rect x="18.5" y="18.5" width="5" height="5" rx="1" fill="#ffd166"/></svg>
+    <div><b>Pixel Pilot</b><span>Bản dùng thử trên web</span></div>
+  </div>
+  <div class="quota" id="quota" hidden>
+    <span class="pill" id="qBudget"></span>
+    <span class="pill" id="qEdits"></span>
+  </div>
+</header>
+
+<main class="app">
+  <section class="stagewrap" aria-label="Ảnh đang sửa">
+    <div class="toolbar">
+      <label class="btn"><input type="file" id="file" accept="image/png,image/jpeg,image/webp" hidden>Tải ảnh lên</label>
+      <span class="muted">hoặc ảnh mẫu:</span>
+      <button class="btn ghost" data-sample="samples/phong-khach.png">Phòng khách</button>
+      <button class="btn ghost" data-sample="samples/chan-dung.png">Chân dung</button>
+      <span class="spacer"></span>
+      <button class="btn ghost" id="clearRegions" disabled>Xoá các vùng</button>
+    </div>
+    <div class="stage" id="stage">
+      <div class="empty" id="empty">
+        <svg viewBox="0 0 120 90" aria-hidden="true"><rect x="6" y="10" width="108" height="72" rx="8" fill="none" stroke="currentColor" stroke-width="3"/><path d="M14 72l26-28 18 18 14-12 34 22" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><circle cx="86" cy="32" r="8" fill="none" stroke="currentColor" stroke-width="3"/><rect x="58" y="26" width="40" height="30" fill="none" stroke="#7c5cff" stroke-width="3" stroke-dasharray="6 4"/></svg>
+        <p><b>Kéo thả ảnh vào đây</b> hoặc chọn một ảnh mẫu ở trên.</p>
+        <p class="muted">Sau đó kéo chuột trên ảnh để khoanh vùng cần sửa.</p>
+      </div>
+      <div class="frame" id="frame" hidden>
+        <img id="photo" alt="Ảnh đang sửa" draggable="false">
+        <svg class="arrows" id="arrows" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"></svg>
+        <div class="overlay" id="overlay"></div>
+      </div>
+      <div class="busy" id="busy" hidden><div class="spinner"></div><p id="busyText">Đang xử lý…</p></div>
+    </div>
+    <p class="hint" id="hint">Mẹo: mỗi lần chạy sửa được tối đa 5 vùng, trộn cả ba chế độ.</p>
+
+    <section class="result" id="result" hidden aria-label="Kết quả">
+      <div class="resulthead">
+        <h2>Kết quả</h2>
+        <p class="muted" id="resultMeta"></p>
+      </div>
+      <div class="compare" id="compare">
+        <img id="afterImg" alt="Ảnh sau khi sửa">
+        <img id="beforeImg" alt="Ảnh trước khi sửa" class="before">
+        <span class="tag left">Trước</span><span class="tag right">Sau</span>
+        <input type="range" id="slider" min="0" max="100" value="50" aria-label="Kéo để so sánh trước và sau">
+      </div>
+      <p class="muted small" id="resultPrompt"></p>
+      <div class="row">
+        <a class="btn" id="download" download="pixel-pilot-ket-qua.png">Tải ảnh về</a>
+        <button class="btn ghost" id="continueEdit">Sửa tiếp trên ảnh này</button>
+      </div>
+    </section>
+  </section>
+
+  <aside class="panel">
+    <section class="card">
+      <h2>Copilot</h2>
+      <p class="muted small">Gõ yêu cầu bằng tiếng Việt. Gemini sẽ khoanh vùng để bạn kiểm tra trước khi chạy.</p>
+      <form id="copilotForm" class="inline">
+        <input id="copilotText" maxlength="300" placeholder="vd. xoá cái đèn" autocomplete="off">
+        <button class="btn" type="submit">Gửi</button>
+      </form>
+      <div class="chips">
+        <button type="button" class="chip" data-say="xoá cái đèn">xoá cái đèn</button>
+        <button type="button" class="chip" data-say="đổi chiếc ghế sang màu vàng">đổi chiếc ghế sang màu vàng</button>
+        <button type="button" class="chip" data-say="di chuyển cái cốc sang phải">di chuyển cái cốc sang phải</button>
+      </div>
+      <p class="reply" id="copilotReply" hidden></p>
+    </section>
+
+    <section class="card">
+      <h2>Vùng chỉnh sửa</h2>
+      <form id="detectForm" class="inline">
+        <input id="detectText" maxlength="200" placeholder="Tự tìm vùng: gõ tên đối tượng, vd. bức tranh" autocomplete="off">
+        <button class="btn ghost" type="submit">Tìm</button>
+      </form>
+      <ol class="regions" id="regions"></ol>
+      <p class="muted small" id="regionsEmpty">Chưa có vùng nào. Kéo chuột trên ảnh hoặc dùng ô Tìm ở trên.</p>
+    </section>
+
+    <section class="card">
+      <h2>Yêu cầu chung</h2>
+      <textarea id="instruction" rows="2" maxlength="500" placeholder="vd. ghế màu xanh navy, chất liệu nhung"></textarea>
+      <p class="muted small">Vùng <b>Sửa</b> cần mô tả thay đổi ở đây. Vùng Xoá và Di chuyển có thể để trống.</p>
+      <button class="btn primary" id="run" disabled>Chạy FLUX.3 Klein</button>
+      <p class="muted small" id="estimate"></p>
+    </section>
+
+    <section class="card" id="historyCard" hidden>
+      <h2>Lịch sử phiên này</h2>
+      <div class="history" id="history"></div>
+    </section>
+
+    <p class="foot muted small">Ảnh được gửi tới Runware (FLUX.3 Klein) và Google Gemini để xử lý; server demo không lưu ảnh. Không tải ảnh riêng tư hoặc nhạy cảm.</p>
+  </aside>
+</main>
+
+<div class="gate" id="gate">
+  <form class="gatebox" id="gateForm">
+    <h1>Pixel Pilot</h1>
+    <p>Bản dùng thử dành cho giảng viên và nhóm. Nhập mã truy cập để bắt đầu.</p>
+    <input id="gateCode" type="password" autocomplete="current-password" placeholder="Mã truy cập" required>
+    <button class="btn primary" type="submit">Vào dùng thử</button>
+    <p class="err" id="gateErr" hidden></p>
+  </form>
+</div>
+
+<div class="toast" id="toast" role="status" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>
