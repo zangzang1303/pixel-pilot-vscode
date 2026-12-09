@@ -65,8 +65,8 @@ Tài liệu này giúp agent khác tiếp tục công việc trên Pixel Pilot m
 npm run build
 node scripts/run-tests.cjs            # 231/231 tại lần kiểm tra gần nhất
 npm run lint                          # lint + type-check Host/webview
-node --experimental-websocket scripts/run-ui-e2e.cjs   # UI E2E qua CDP; hiện bị chặn bởi ACL Electron/EACCES
-npm run test:e2e:vsix                 # đóng gói, cài profile cô lập và chạy E2E khi Electron dùng được
+node --experimental-websocket scripts/run-ui-e2e.cjs   # UI E2E qua CDP; tự bỏ qua VS Code đang chờ cập nhật
+npm run test:e2e:vsix                 # đóng gói, cài profile cô lập và chạy toàn bộ E2E
 ```
 
 - Sau khi chạy test, `benchmark/benchmark_results.json` và `evals/copilot/eval_report.json` bị ghi lại timestamp. Chạy `git checkout --` hai file này nếu nội dung thật không đổi.
@@ -96,6 +96,17 @@ npm run test:e2e:vsix                 # đóng gói, cài profile cô lập và 
 - `src/evals/copilot/objectEditDataset.ts` bổ sung 20 câu tiếng Việt cho parser vật thể (sửa, xoá, di chuyển và câu mơ hồ/đối kháng). Test offline giữ mọi câu từ chối ở trạng thái không gửi vùng; Gemini live chưa đánh giá lại.
 - G4 bổ sung chọn sinh 1–4 ảnh; các ảnh chạy lần lượt với seed tăng dần, lưu từng session riêng, chọn một ảnh từ gallery để chuyển sang Chỉnh sửa. Cloud vẫn hỏi đồng ý mỗi ảnh theo `PolicyService`; khi lỗi/hủy, ảnh đã sinh trước đó còn trong lịch sử. Chưa có UI E2E thật do VS Code Electron bị chặn như trên.
 
+### Cập nhật 09/12/2026
+
+- Đã pull `main` (gồm E3, G4, G5, parser di chuyển). Build, lint và 231/231 unit test PASS.
+- **Môi trường:** webview đã lên Vite 8, cần **Node ≥ 22.12**. Với Node 22.11, `npm ci` lặng lẽ bỏ qua `@rolldown/binding-win32-x64-msvc` và build hỏng. Cách sửa đúng là nâng Node. Cách tạm: `cd webview-ui && npm i --no-save --force @rolldown/binding-win32-x64-msvc@1.3.4` (không đổi lockfile).
+- **C5 live xong:** `scripts/eval-object-edit-live.cjs` (chỉ dùng Gemini, lỗi 429 tính là bỏ qua, mặc định nghỉ 4 giây giữa các ca). Prompt tìm vùng đã siết lại sau khi Gemini khoanh cái cốc thay cho "bình hoa". Kết quả ở `evals/copilot/OBJECT_EDIT_LIVE.md`.
+- **UI E2E và VSIX E2E: PASS** (cài cấu trúc, smoke Sharp/recolor, Extension Host E2E, UI E2E trên bản đã cài; gồm bước G5 lịch sử prompt). VSIX mới `dist/pixel-pilot-vscode-1.1.0.vsix`, SHA-256 `8BDD0CBA867AAE37B6852D9928E9AD390F5153283F9DAF1B98B111F4D24305D6`.
+- **Vì sao trước đó mở nhiều cửa sổ lạ:** VS Code của người dùng đang chờ cập nhật (`new_Code.exe`/`updating_version` cạnh `Code.exe`), nên mọi lần khởi chạy bị chuyển vào phiên đang mở. `run-ui-e2e.cjs` và `run-vscode-e2e.cjs` giờ bỏ qua bản cài có cập nhật đang chờ và dùng `.vscode-test/vscode-win32-x64-archive-1.85.2`; lệnh dò `--version` dùng user-data-dir riêng, có timeout; khi xong thì `taskkill /T` cả cây tiến trình test. Đã kiểm tra: số tiến trình VS Code của người dùng không đổi, không còn tiến trình test sót lại.
+- Sửa thêm nhờ ảnh chụp G5: lỗi "ComfyUI chưa sẵn sàng" giờ được nhận là `local_server_offline` (có nút chẩn đoán); bỏ thông báo native trùng với toast; toast tự xuống dòng thay vì tràn.
+- Unit test 231/231 PASS trên bản build cuối.
+- Còn lại: E6 (cần dataset có quyền dùng và hai người chấm thật), quay video demo.
+
 ## Bẫy thường gặp
 
 - Tailwind 3 không có class `w-84`. Sidebar dùng `w-[21rem] shrink-0 overflow-hidden`. Phần tử có `truncate` nằm trong flex phải kèm `min-w-0`.
@@ -103,3 +114,11 @@ npm run test:e2e:vsix                 # đóng gói, cài profile cô lập và 
 - `src/panels/StudioPanel.ts` có danh sách message được chuyển tiếp. Message mới từ webview phải được thêm vào đây, nếu không Studio sẽ không chuyển tới Host.
 - Một số file dùng CRLF. Sửa bằng script Python hoặc công cụ Edit; tránh heredoc chứa `$` hay backtick.
 - Ngân sách: mỗi lần sửa bằng Klein tốn khoảng $0.004. Không chạy benchmark lặp lại nếu không có lý do.
+
+### Web demo (09/12/2026)
+
+- `web-demo/server.cjs` (Node `http`, không thêm dependency) là router mỏng; logic nằm ở `web-demo/lib/` (`core.cjs`: cấu hình, mã truy cập, ngân sách, giải mã ảnh; `tools.cjs`: các handler; `zip.cjs`). Frontend `web-demo/public/` (HTML/CSS + ES module trong `js/`, không có bước build) có đủ 4 tab. API: `/api/generate`, `/api/tool` (công cụ Runware và Sharp), `/api/detect`, `/api/compress`, `/api/icons`, `/api/ocr`, `/api/code`, `/api/batch`, `/api/copilot`, `/api/copilot/run`, và `/api/edit` (giữ cho tương thích). Tất cả gọi code đã build trong `out/`; prompt OCR và Image→Code dùng chung qua `src/services/ai/visionTasks.ts`.
+- Khi làm web demo đã phát hiện và sửa 2 lỗi trong `RunwareAdapter` (lỗi này cũng ảnh hưởng extension): replaceBackground/style/enhance thiếu `width`/`height` (Runware yêu cầu bội số 64), và vectorize thiếu model `recraft:1@1`.
+- Key chỉ ở server. Có mã truy cập `DEMO_ACCESS_CODE` (bắt buộc khi công khai, khoá IP sau 8 lần sai), ngân sách/ngày, lượt/người/ngày (`DEMO_RUNS_PER_USER`, mặc định 15), ảnh thu nhỏ về 1024px, ảnh luôn được giải mã lại bằng Sharp (không nhận đường dẫn file). Chi tiết: `web-demo/README.md`.
+- Test: `test/webDemo.test.cjs` (key giả, `DEMO_NO_DOTENV=1`, không gọi provider). Đã chạy thật một lượt qua giao diện: FLUX 9.3 s, $0.0036; Copilot "xoá cái đèn" 2.5 s.
+- Deploy: `render.yaml` (Render Blueprint, gói free). Chưa deploy: cần tài khoản Render của nhóm và push code.

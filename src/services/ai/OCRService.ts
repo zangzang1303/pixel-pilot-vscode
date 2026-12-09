@@ -6,6 +6,7 @@ import { PolicyService } from '../security/PolicyService';
 import { validateImageBuffer } from '../../utils/imageData';
 import { fetchWithTimeout } from '../../utils/fetchWithTimeout';
 import { geminiText, postGemini } from './geminiConfig';
+import { OCR_PROMPT } from './visionTasks';
 
 export class OCRService implements IOCRService {
   private static instance: OCRService;
@@ -37,10 +38,7 @@ export class OCRService implements IOCRService {
     await this.policy.requireCloudConsent(provider, 'OCR text extraction');
     const base64Data = imageBuffer.toString('base64');
 
-    const ocrPrompt = `You are a high-accuracy OCR (Optical Character Recognition) engine.
-Extract ALL text visible in this image verbatim.
-Preserve paragraph structure, line breaks, formatting, and language (English, Vietnamese, numbers, symbols, code).
-Do NOT summarize, do NOT omit, and do NOT add explanatory text. Output ONLY the extracted text.`;
+    const ocrPrompt = OCR_PROMPT;
 
     const extractedText = provider === 'gemini'
       ? await this.callGeminiOCR(apiKey, base64Data, mimeType, ocrPrompt)

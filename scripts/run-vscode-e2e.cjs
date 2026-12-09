@@ -16,11 +16,21 @@ const candidates = [
   path.join(process.env.LOCALAPPDATA || '', 'Programs', 'Microsoft VS Code', 'Code.exe'),
   'C:\\Program Files\\Microsoft VS Code\\Code.exe'
 ].filter(Boolean);
+// A desktop install with a staged update hands launches to the user's running VS Code (stray
+// Welcome windows, no isolated instance), so skip it; see run-ui-e2e.cjs.
+const hasPendingUpdate = candidate => ['new_Code.exe', 'updating_version']
+  .some(name => fs.existsSync(path.join(path.dirname(candidate), name)));
 const vscodeExecutablePath = candidates.find(candidate => {
   if (!fs.existsSync(candidate)) return false;
+  if (candidate !== process.env.VSCODE_EXECUTABLE_PATH && hasPendingUpdate(candidate)) {
+    console.log(`Skipping ${candidate}: a VS Code update is pending; restart VS Code to use it.`);
+    return false;
+  }
   const probeEnvironment = { ...process.env };
   delete probeEnvironment.ELECTRON_RUN_AS_NODE;
-  const probe = spawnSync(candidate, ['--version'], { encoding: 'utf8', env: probeEnvironment });
+  const probe = spawnSync(candidate, ['--version', `--user-data-dir=${path.join(root, '.vscode-test', 'probe-data')}`], {
+    encoding: 'utf8', env: probeEnvironment, timeout: 20_000, windowsHide: true
+  });
   // The local "Code.exe" can be a Node-based CLI shim. The test runner needs
   // the Electron desktop executable, whose version is numeric (for example
   // 1.85.2), not a Node version such as v24.x.

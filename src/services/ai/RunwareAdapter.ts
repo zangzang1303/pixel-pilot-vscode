@@ -300,6 +300,29 @@ export class RunwareAdapter implements IAIProvider {
     }
   }
 
+  /**
+   * Runware rejects image-to-image tasks without width/height (multiples of 64, 128–2048).
+   * Returns the request size that keeps the aspect ratio, plus the source size to restore.
+   */
+  private async seedImageSize(reference: string): Promise<{ width: number; height: number; sourceWidth: number; sourceHeight: number } | undefined> {
+    try {
+      const meta = await sharp(this.getBufferFromInput(reference)).metadata();
+      if (!meta.width || !meta.height) return undefined;
+      return { ...providerRequestSize(meta.width, meta.height, 1536, 64, 2048), sourceWidth: meta.width, sourceHeight: meta.height };
+    } catch {
+      // Remote URLs or unreadable input: let Runware validate it and keep its output size.
+      return undefined;
+    }
+  }
+
+  private seedSizeFields(size: { width: number; height: number } | undefined): { width?: number; height?: number } {
+    return size ? { width: size.width, height: size.height } : {};
+  }
+
+  private async restoreSeedSize(outputImage: string, size: { sourceWidth: number; sourceHeight: number } | undefined, signal?: AbortSignal): Promise<string> {
+    return size ? this.resizeOutputTo(outputImage, size.sourceWidth, size.sourceHeight, signal) : outputImage;
+  }
+
   /** Download (if needed) and resize a provider image to the exact source size as a PNG data URI. */
   private async resizeOutputTo(imageOutput: string, width: number, height: number, signal?: AbortSignal): Promise<string> {
     let buffer: Buffer;
@@ -440,7 +463,9 @@ export class RunwareAdapter implements IAIProvider {
         {
           taskType: 'vectorize',
           taskUUID,
-          inputImage: img,
+          // Runware now requires a model; Recraft Vectorize turns PNG/JPG into SVG (about $0.01).
+          model: 'recraft:1@1',
+          inputs: { image: img },
           outputType: 'dataURI'
         }
       ];
@@ -715,6 +740,7 @@ export class RunwareAdapter implements IAIProvider {
   public async replaceBackground(imageInput: string, prompt: string, signal?: AbortSignal): Promise<AIResult> {
     try {
       const img = this.normalizeImageInput(imageInput);
+      const size = await this.seedImageSize(img);
       const taskUUID = crypto.randomUUID();
       const bgPrompt = prompt || 'luxury minimalist studio background with soft ambient lighting, photorealistic, 8k resolution';
       const payload = [
@@ -725,6 +751,7 @@ export class RunwareAdapter implements IAIProvider {
           seedImage: img,
           model: 'runware:100@1',
           strength: 0.65,
+          ...this.seedSizeFields(size),
           outputFormat: 'PNG',
           outputType: 'dataURI'
         }
@@ -744,7 +771,7 @@ export class RunwareAdapter implements IAIProvider {
 
       return {
         success: true,
-        outputImageUri: outputImage,
+        outputImageUri: await this.restoreSeedSize(outputImage, size, signal),
         metrics: {
           model: 'Runware Generative Background',
           latencyMs,
@@ -777,6 +804,7 @@ export class RunwareAdapter implements IAIProvider {
 
     try {
       const img = this.normalizeImageInput(imageInput);
+      const size = await this.seedImageSize(img);
       const taskUUID = crypto.randomUUID();
       const payload = [
         {
@@ -786,6 +814,7 @@ export class RunwareAdapter implements IAIProvider {
           seedImage: img,
           model: 'runware:100@1',
           strength: 0.72,
+          ...this.seedSizeFields(size),
           outputFormat: 'PNG',
           outputType: 'dataURI'
         }
@@ -801,7 +830,7 @@ export class RunwareAdapter implements IAIProvider {
 
       return {
         success: true,
-        outputImageUri: outputImage,
+        outputImageUri: await this.restoreSeedSize(outputImage, size),
         metrics: {
           model: `Runware Style (${style.toUpperCase()})`,
           latencyMs,
@@ -846,6 +875,7 @@ export class RunwareAdapter implements IAIProvider {
 
     try {
       const img = this.normalizeImageInput(imageInput);
+      const size = await this.seedImageSize(img);
       const taskUUID = crypto.randomUUID();
       const payload = [
         {
@@ -855,6 +885,7 @@ export class RunwareAdapter implements IAIProvider {
           seedImage: img,
           model: 'runware:100@1',
           strength: 0.35,
+          ...this.seedSizeFields(size),
           outputFormat: 'PNG',
           outputType: 'dataURI'
         }
@@ -871,7 +902,7 @@ export class RunwareAdapter implements IAIProvider {
 
       return {
         success: true,
-        outputImageUri: outputImage,
+        outputImageUri: await this.restoreSeedSize(outputImage, size, signal),
         metrics: {
           model: `Runware AI Enhance (${type.toUpperCase()})`,
           latencyMs,

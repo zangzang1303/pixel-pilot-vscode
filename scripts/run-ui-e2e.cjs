@@ -14,9 +14,22 @@ const candidates = [
 ].filter(Boolean);
 const environment = { ...process.env };
 delete environment.ELECTRON_RUN_AS_NODE;
+// A desktop install with a staged update (new_Code.exe / updating_version next to Code.exe)
+// hands new launches to the user's running VS Code and opens stray Welcome windows there
+// instead of starting an isolated instance with CDP. Skip it and use the test build.
+const hasPendingUpdate = candidate => ['new_Code.exe', 'updating_version']
+  .some(name => fs.existsSync(path.join(path.dirname(candidate), name)));
 const localExecutable = candidates.find(candidate => {
   if (!fs.existsSync(candidate)) return false;
-  const probe = spawnSync(candidate, ['--version'], { env: environment, encoding: 'utf8' });
+  if (candidate !== process.env.VSCODE_EXECUTABLE_PATH && hasPendingUpdate(candidate)) {
+    console.log(`Skipping ${candidate}: a VS Code update is pending; restart VS Code to use it.`);
+    return false;
+  }
+  // Isolated profile and a timeout: a bare `--version` can start a full instance on the user's
+  // profile and never exit.
+  const probe = spawnSync(candidate, ['--version', `--user-data-dir=${path.join(profile, 'probe-data')}`], {
+    env: environment, encoding: 'utf8', timeout: 20_000, windowsHide: true
+  });
   return probe.status === 0 && !/^v\d+\./.test((probe.stdout || '').trim());
 });
 
@@ -119,6 +132,13 @@ async function main() {
     }
     const emptyCanvasGuard = await cdp.evaluate(expression("const region = doc.querySelector('[aria-label=\"Khung vẽ chỉnh sửa ảnh\"]'); return Boolean(region?.querySelector('button[title=\"Brush Tool (Draw inpaint mask)\"]:disabled') && region?.querySelector('button[title=\"Eraser Tool\"]:disabled'));"), sessionId);
     assert.equal(emptyCanvasGuard, true, 'Mask tools must be disabled before an image is loaded.');
+    const shotDir = process.env.PIXEL_PILOT_E2E_SHOTS;
+    const shot = async name => {
+      if (!shotDir) return;
+      fs.mkdirSync(shotDir, { recursive: true });
+      const { data } = await cdp.call('Page.captureScreenshot', { format: 'png' }); // top-level VS Code page
+      fs.writeFileSync(path.join(shotDir, `${name}.png`), Buffer.from(data, 'base64'));
+    };
     const tabs = [
       ['Sinh ảnh', 'Sinh ảnh mới từ văn bản', 'border-indigo-500'],
       ['Chỉnh sửa', 'Bộ công cụ chỉnh sửa ảnh AI (Tách nền, Inpaint, Upscale...)', 'border-purple-500'],
@@ -140,6 +160,38 @@ async function main() {
     const batchCountVisible = await cdp.evaluate(expression("return doc.querySelector('#generation-image-count')?.value === '3' && doc.body.textContent.includes('Seed tăng 1 cho mỗi ảnh');"), sessionId);
     assert.equal(batchCountVisible, true, 'Generate tab should allow choosing 1–4 candidates and explain seed progression.');
     await cdp.evaluate(expression("const select = doc.querySelector('#generation-image-count'); Object.getOwnPropertyDescriptor(doc.defaultView.HTMLSelectElement.prototype, 'value').set.call(select, '1'); select.dispatchEvent(new Event('change', { bubbles: true })); return true;"), sessionId);
+    // G5: a submitted prompt (with its style) lands in the history and one click restores it.
+    // The Local engine has no ComfyUI/InvokeAI here and never falls back to Runware, so this costs nothing.
+    const engineIsLocal = await cdp.evaluate(expression("const local = [...doc.querySelectorAll('[role=radio]')].find(item => item.textContent.includes('Local')); if (local && local.getAttribute('aria-checked') !== 'true') local.click(); return Boolean(local);"), sessionId);
+    assert.equal(engineIsLocal, true, 'Generate tab should offer the Local engine.');
+    const promptBox = "doc.querySelector('textarea[placeholder^=\"Describe the image\"]')";
+    await cdp.evaluate(expression(`const box = ${promptBox}; Object.getOwnPropertyDescriptor(doc.defaultView.HTMLTextAreaElement.prototype, 'value').set.call(box, 'e2e lighthouse at dusk'); box.dispatchEvent(new Event('input', { bubbles: true })); return true;`), sessionId);
+    await delay(50);
+    await cdp.evaluate(expression("[...doc.querySelectorAll('button')].find(item => item.textContent.trim() === 'Pixel Art').click(); return true;"), sessionId);
+    await delay(50);
+    await cdp.evaluate(expression(`const box = ${promptBox}; box.dispatchEvent(new doc.defaultView.KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true, cancelable: true })); return true;`), sessionId);
+    let historyChip = '';
+    for (let attempt = 0; attempt < 40; attempt++) {
+      historyChip = await cdp.evaluate(expression("const chip = [...doc.querySelectorAll('[aria-label=\"Lịch sử prompt\"] button')].find(item => item.title.startsWith('e2e lighthouse at dusk')); return chip ? chip.textContent : '';"), sessionId);
+      if (historyChip) break;
+      await delay(100);
+    }
+    assert.ok(historyChip.startsWith('Pixel Art · e2e lighthouse at dusk'), `Prompt history should keep the prompt with its style; got "${historyChip}"`);
+    let generationSettled = false;
+    for (let attempt = 0; attempt < 100; attempt++) {
+      generationSettled = await cdp.evaluate(expression(`return !doc.body.textContent.includes('Đang bắt đầu tạo ảnh') && Boolean(${promptBox});`), sessionId);
+      if (generationSettled) break;
+      await delay(150);
+    }
+    assert.equal(generationSettled, true, 'A failed local generation must end the run instead of hanging.');
+    await cdp.evaluate(expression(`const box = ${promptBox}; Object.getOwnPropertyDescriptor(doc.defaultView.HTMLTextAreaElement.prototype, 'value').set.call(box, ''); box.dispatchEvent(new Event('input', { bubbles: true })); return true;`), sessionId);
+    await delay(50);
+    await cdp.evaluate(expression("[...doc.querySelectorAll('[aria-label=\"Lịch sử prompt\"] button')].find(item => item.title.startsWith('e2e lighthouse at dusk')).click(); return true;"), sessionId);
+    await delay(50);
+    const restoredPrompt = await cdp.evaluate(expression(`return ${promptBox}.value;`), sessionId);
+    assert.ok(restoredPrompt.startsWith('e2e lighthouse at dusk') && restoredPrompt.length > 'e2e lighthouse at dusk'.length, `Clicking a history chip should restore the full styled prompt; got "${restoredPrompt}"`);
+    await cdp.evaluate(expression(`const box = ${promptBox}; Object.getOwnPropertyDescriptor(doc.defaultView.HTMLTextAreaElement.prototype, 'value').set.call(box, ''); box.dispatchEvent(new Event('input', { bubbles: true })); return true;`), sessionId);
+    await shot('studio-generate-history');
     // Supply a deterministic image through the same message consumed by the
     // React webview, then exercise its image-dependent controls in Electron.
     const image = await sharp({ create: { width: 128, height: 128, channels: 4, background: '#4477aa' } }).png().toBuffer();
@@ -216,13 +268,6 @@ async function main() {
     await delay(50);
     const smartSelect = await cdp.evaluate(expression("return Boolean(doc.querySelector('input[aria-label=\"Tìm vùng bằng Gemini\"]'));"), sessionId);
     assert.equal(smartSelect, true, 'The FLUX toolbar should offer Gemini smart select inside VS Code.');
-    const shotDir = process.env.PIXEL_PILOT_E2E_SHOTS;
-    const shot = async name => {
-      if (!shotDir) return;
-      fs.mkdirSync(shotDir, { recursive: true });
-      const { data } = await cdp.call('Page.captureScreenshot', { format: 'png' }); // top-level VS Code page
-      fs.writeFileSync(path.join(shotDir, `${name}.png`), Buffer.from(data, 'base64'));
-    };
     await shot('studio-flux-regions');
     if (shotDir) {
       const devTitle = tabs.find(([label]) => label === 'Dev Tools')[1];
@@ -321,10 +366,12 @@ async function main() {
       await delay(100);
     }
     assert.equal(switchAcknowledged, true, 'Host must acknowledge the session switch and update the picker.');
-    console.log('Studio UI E2E passed: mask, box, preview discard, IME guard, and Host session switching.');
+    console.log('Studio UI E2E passed: mask, box, prompt history, preview discard, IME guard, and Host session switching.');
   } finally {
     cdp?.socket.close();
-    child.kill();
+    // On Windows child.kill() stops only the launcher; end the whole Electron tree.
+    if (process.platform === 'win32' && child.pid) spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
+    else child.kill();
   }
 }
 

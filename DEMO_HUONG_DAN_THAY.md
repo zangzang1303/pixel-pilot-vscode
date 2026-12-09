@@ -1,4 +1,7 @@
 # 🎓 KỊCH BẢN BÁO CÁO & HƯỚNG DẪN DEMO VỚI THẦY HƯỚNG DẪN / HỘI ĐỒNG
+
+> **Cập nhật 09/12/2026:** tài liệu này là bản demo cũ (05/11/2026), các số liệu bên dưới chưa cập nhật. Dùng [báo cáo hoàn thiện theo góp ý](docs/BAO_CAO_HOAN_THIEN_THEO_GOP_Y.html) và [kịch bản demo mới](docs/DEFENSE_GUIDE.md).
+
 ### Đề tài: **Pixel Pilot — Visual AI Studio & Agentic Vision Engine for VS Code**
 * **Sinh viên thực hiện**: Lê Tuấn Cảnh
 * **Phiên bản hệ thống**: `1.1.0` (Bản phát hành chính thức, sẵn sàng nghiệm thu)

@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pixel Pilot · Dùng thử</title>
+<meta name="description" content="Dùng thử Pixel Pilot trên web: sinh ảnh, chỉnh sửa bằng FLUX.3 Klein theo vùng, công cụ cho lập trình viên và Copilot tiếng Việt.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="2" width="28" height="28" rx="8" fill="#7c5cff"/><path d="M9 22V10h7a4 4 0 0 1 0 8h-4" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><rect x="18.5" y="18.5" width="5" height="5" rx="1" fill="#ffd166"/></svg>
+    <div><b>Pixel Pilot</b><span>Bản dùng thử trên web</span></div>
+  </div>
+  <nav class="tabs" role="tablist" aria-label="Chức năng">
+    <button role="tab" data-tab="generate" aria-selected="false">Sinh ảnh</button>
+    <button role="tab" data-tab="edit" aria-selected="true">Chỉnh sửa</button>
+    <button role="tab" data-tab="dev" aria-selected="false">Dev Tools</button>
+    <button role="tab" data-tab="copilot" aria-selected="false">Copilot</button>
+  </nav>
+  <div class="quota" id="quota" hidden>
+    <span class="pill" id="qBudget"></span>
+    <span class="pill" id="qRuns"></span>
+  </div>
+</header>
+
+<main class="app">
+  <section class="stagewrap" aria-label="Ảnh đang làm việc">
+    <div class="toolbar">
+      <label class="btn"><input type="file" id="file" accept="image/png,image/jpeg,image/webp" hidden>Mở ảnh</label>
+      <span class="muted">hoặc ảnh mẫu:</span>
+      <button class="btn ghost" data-sample="samples/phong-khach.png">Phòng khách</button>
+      <button class="btn ghost" data-sample="samples/chan-dung.png">Chân dung</button>
+      <span class="spacer"></span>
+      <a class="btn ghost" id="downloadCurrent" download="pixel-pilot.png" hidden>Tải ảnh hiện tại</a>
+    </div>
+    <div class="stage" id="stage">
+      <div class="empty" id="empty">
+        <svg viewBox="0 0 120 90" aria-hidden="true"><rect x="6" y="10" width="108" height="72" rx="8" fill="none" stroke="currentColor" stroke-width="3"/><path d="M14 72l26-28 18 18 14-12 34 22" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><circle cx="86" cy="32" r="8" fill="none" stroke="currentColor" stroke-width="3"/><rect x="58" y="26" width="40" height="30" fill="none" stroke="#7c5cff" stroke-width="3" stroke-dasharray="6 4"/></svg>
+        <p><b>Kéo thả ảnh vào đây</b>, chọn ảnh mẫu, hoặc sinh ảnh mới ở tab Sinh ảnh.</p>
+      </div>
+      <div class="frame" id="frame" hidden>
+        <img id="photo" alt="Ảnh đang làm việc" draggable="false">
+        <svg class="arrows" id="arrows" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true"></svg>
+        <div class="overlay" id="overlay"></div>
+      </div>
+      <div class="busy" id="busy" hidden><div class="spinner"></div><p id="busyText">Đang xử lý…</p></div>
+    </div>
+    <p class="hint" id="hint"></p>
+
+    <section class="result" id="result" hidden aria-label="Xem trước kết quả">
+      <div class="resulthead">
+        <h2 id="resultTitle">Xem trước</h2>
+        <p class="muted" id="resultMeta"></p>
+      </div>
+      <div class="compare" id="compare">
+        <img id="afterImg" alt="Ảnh sau">
+        <img id="beforeImg" alt="Ảnh trước" class="before">
+        <span class="tag left">Trước</span><span class="tag right">Sau</span>
+        <input type="range" id="slider" min="0" max="100" value="50" aria-label="Kéo để so sánh trước và sau">
+      </div>
+      <p class="muted small" id="resultPrompt"></p>
+      <div class="row">
+        <button class="btn" id="applyResult">Áp dụng</button>
+        <button class="btn ghost" id="discardResult">Bỏ qua</button>
+        <a class="btn ghost" id="downloadResult" download="pixel-pilot-ket-qua.png">Tải về</a>
+      </div>
+    </section>
+
+    <section class="card historycard" id="historyCard" hidden>
+      <h2>Lịch sử phiên này</h2>
+      <p class="muted small">Bấm một ảnh để quay lại; thao tác tiếp theo sẽ rẽ nhánh từ ảnh đó.</p>
+      <div class="history" id="history"></div>
+    </section>
+  </section>
+
+  <aside class="panel">
+    <!-- Sinh ảnh -->
+    <section class="tabpanel" data-panel="generate" hidden>
+      <div class="card">
+        <h2>Sinh ảnh mới</h2>
+        <p class="muted small">Engine Cloud: Runware FLUX.1 schnell, khoảng $0.001/ảnh. Engine Local (ComfyUI/InvokeAI) chỉ có trong bản VS Code.</p>
+        <textarea id="genPrompt" rows="3" maxlength="600" placeholder="Mô tả ảnh, vd. ngọn hải đăng lúc hoàng hôn"></textarea>
+        <div class="chips" id="genStyles">
+          <button type="button" class="chip" data-style="">Không style</button>
+          <button type="button" class="chip" data-style="photorealistic">Photorealistic</button>
+          <button type="button" class="chip" data-style="pixel">Pixel Art</button>
+          <button type="button" class="chip" data-style="anime">Anime/Manga</button>
+          <button type="button" class="chip" data-style="cyberpunk">Cyberpunk</button>
+          <button type="button" class="chip" data-style="icon">Vector Icon</button>
+        </div>
+        <div class="grid2">
+          <label>Kích thước
+            <select id="genSize">
+              <option value="1024x1024">1:1 (1024×1024)</option>
+              <option value="512x512">1:1 nhanh (512×512)</option>
+              <option value="768x1024">3:4 dọc (768×1024)</option>
+              <option value="1024x768">4:3 ngang (1024×768)</option>
+              <option value="1024x576">16:9 banner (1024×576)</option>
+            </select>
+          </label>
+          <label>Số ảnh
+            <select id="genCount"><option>1</option><option>2</option><option>3</option><option>4</option></select>
+          </label>
+        </div>
+        <div class="seedrow">
+          <label class="check"><input type="checkbox" id="genKeepSeed"> Giữ seed</label>
+          <input id="genSeed" inputmode="numeric" placeholder="Seed (để trống = ngẫu nhiên)" aria-label="Seed">
+        </div>
+        <button class="btn primary" id="genRun">Sinh ảnh (Ctrl+Enter)</button>
+        <div class="recent" id="genRecentWrap" hidden><span class="muted small">Gần đây:</span><div class="chips" id="genRecent"></div></div>
+      </div>
+      <div class="card" id="genGalleryCard" hidden>
+        <h2>Kết quả</h2>
+        <div class="gallery" id="genGallery"></div>
+        <p class="muted small">Bấm một ảnh để đưa lên khung và chuyển sang Chỉnh sửa.</p>
+      </div>
+    </section>
+
+    <!-- Chỉnh sửa -->
+    <section class="tabpanel" data-panel="edit">
+      <details class="card group" open>
+        <summary><h2>Vùng chọn · FLUX.3 Klein</h2></summary>
+        <form id="detectForm" class="inline">
+          <input id="detectText" maxlength="200" placeholder="Tự tìm vùng: gõ tên đối tượng, vd. bức tranh" autocomplete="off">
+          <button class="btn ghost" type="submit">Tìm</button>
+        </form>
+        <ol class="regions" id="regions"></ol>
+        <p class="muted small" id="regionsEmpty">Kéo chuột trên ảnh để khoanh vùng (tối đa 5), hoặc dùng ô Tìm.</p>
+        <textarea id="instruction" rows="2" maxlength="500" placeholder="Yêu cầu chung, vd. ghế màu xanh navy, chất liệu nhung"></textarea>
+        <div class="row">
+          <button class="btn grow" id="runFlux" disabled>Chạy FLUX.3 Klein</button>
+          <button class="btn ghost" id="runInpaint" disabled title="Dùng FLUX.1 inpaint theo vùng (không di chuyển được)">Inpaint</button>
+          <button class="btn ghost" id="clearRegions" disabled>Xoá vùng</button>
+        </div>
+        <p class="muted small" id="estimate"></p>
+      </details>
+
+      <details class="card group" open>
+        <summary><h2>Cơ bản</h2></summary>
+        <div class="tools">
+          <button class="tool" data-tool="removeBackground">Tách nền <span class="badge cloud">Cloud</span></button>
+          <button class="tool" data-tool="upscale" data-factor="2">Phóng to 2x <span class="badge cloud">Cloud</span></button>
+          <button class="tool" data-tool="upscale" data-factor="4">Phóng to 4x <span class="badge cloud">Cloud</span></button>
+          <button class="tool" data-tool="enhance">Tăng nét &amp; tương phản <span class="badge basic">Cơ bản</span></button>
+        </div>
+      </details>
+
+      <details class="card group">
+        <summary><h2>Màu &amp; phong cách</h2></summary>
+        <div class="inline">
+          <select id="styleName" aria-label="Phong cách">
+            <option value="anime">Anime</option><option value="3d_pixar">3D Pixar</option><option value="pixel_art">Pixel art</option>
+            <option value="cyberpunk">Cyberpunk</option><option value="oil_painting">Tranh sơn dầu</option><option value="sketch">Phác thảo chì</option>
+          </select>
+          <button class="btn ghost" data-tool="style">Đổi phong cách</button>
+        </div>
+        <div class="inline">
+          <input id="bgPrompt" maxlength="300" placeholder="Nền mới, vd. bãi biển lúc bình minh">
+          <button class="btn ghost" data-tool="replaceBackground">Thay nền</button>
+        </div>
+        <p class="muted small">Đổi màu chọn lọc (tóc, áo) cần model ONNX trên máy nên chỉ có trong bản VS Code. Trên web: khoanh vùng, chọn <b>Sửa</b> rồi ghi màu mới để FLUX.3 làm.</p>
+      </details>
+
+      <details class="card group">
+        <summary><h2>Phân tích &amp; chuyển đổi</h2></summary>
+        <div class="tools">
+          <button class="tool" data-tool="caption">Mô tả ảnh <span class="badge cloud">Cloud</span></button>
+          <button class="tool" data-tool="edges">Dò biên <span class="badge cloud">Cloud</span></button>
+          <button class="tool" data-tool="depth">Bản đồ độ sâu <span class="badge cloud">Cloud</span></button>
+          <button class="tool" data-tool="vectorize">Chuyển SVG <span class="badge cloud">Cloud</span></button>
+          <button class="tool" data-tool="extend">Mở rộng khung <span class="badge basic">Cơ bản</span></button>
+        </div>
+        <p class="reply" id="toolText" hidden></p>
+        <a class="btn ghost" id="svgDownload" download="pixel-pilot.svg" hidden>Tải file SVG</a>
+      </details>
+    </section>
+
+    <!-- Dev Tools -->
+    <section class="tabpanel" data-panel="dev" hidden>
+      <p class="muted small devnote">Dev Tools dùng ảnh gốc ở độ phân giải đầy đủ (tối đa 4096px).</p>
+      <details class="card group" open>
+        <summary><h2>Tối ưu ảnh cho web</h2></summary>
+        <div class="grid2">
+          <label>Định dạng
+            <select id="cmpFormat"><option value="webp">WebP</option><option value="avif">AVIF</option><option value="jpeg">JPEG</option><option value="png">PNG</option></select>
+          </label>
+          <label>Chiều rộng tối đa
+            <select id="cmpWidth"><option value="">Giữ nguyên</option><option value="1920">1920px</option><option value="1280">1280px</option><option value="800">800px</option><option value="400">400px</option></select>
+          </label>
+        </div>
+        <label class="range">Chất lượng <output id="cmpQualityOut">80</output>
+          <input type="range" id="cmpQuality" min="30" max="100" value="80">
+        </label>
+        <button class="btn" id="cmpRun">Nén ảnh</button>
+        <div class="devresult" id="cmpResult" hidden>
+          <p id="cmpSummary"></p>
+          <a class="btn ghost" id="cmpDownload">Tải ảnh đã nén</a>
+        </div>
+      </details>
+
+      <details class="card group">
+        <summary><h2>Bộ icon ứng dụng</h2></summary>
+        <select id="iconPlatform" aria-label="Nền tảng">
+          <option value="web">Web / PWA: favicon.ico, manifest, thẻ head</option>
+          <option value="android">Android: mipmap</option>
+          <option value="ios">iOS: AppIcon</option>
+          <option value="all">Tất cả nền tảng</option>
+        </select>
+        <button class="btn" id="iconRun">Xuất bộ icon</button>
+        <div class="devresult" id="iconResult" hidden>
+          <p id="iconSummary"></p>
+          <a class="btn ghost" id="iconDownload">Tải file .zip</a>
+          <div id="iconSnippetWrap" hidden>
+            <p class="muted small">Dán vào &lt;head&gt;:</p>
+            <pre class="code" id="iconSnippet"></pre>
+            <button class="btn ghost" data-copy="iconSnippet">Sao chép</button>
+          </div>
+        </div>
+      </details>
+
+      <details class="card group">
+        <summary><h2>Ảnh → mã nguồn &amp; chữ</h2></summary>
+        <div class="inline">
+          <select id="codeFramework" aria-label="Framework">
+            <option value="react-tailwind">React + Tailwind (.tsx)</option>
+            <option value="html-tailwind">HTML + Tailwind</option>
+            <option value="html-css">HTML + CSS thuần</option>
+            <option value="vue-tailwind">Vue + Tailwind</option>
+          </select>
+          <button class="btn ghost" id="codeRun">Image to Code</button>
+        </div>
+        <button class="btn ghost" id="ocrRun">Trích xuất chữ (OCR)</button>
+        <div class="devresult" id="codeResult" hidden>
+          <p class="muted small" id="codeMeta"></p>
+          <pre class="code tall" id="codeOut"></pre>
+          <div class="row">
+            <button class="btn ghost" data-copy="codeOut">Sao chép</button>
+            <a class="btn ghost" id="codeDownload">Tải file</a>
+            <button class="btn ghost" id="codePreviewBtn" hidden>Xem trước HTML</button>
+          </div>
+          <iframe id="codePreview" sandbox="" title="Xem trước mã HTML" hidden></iframe>
+        </div>
+      </details>
+
+      <details class="card group">
+        <summary><h2>Xử lý hàng loạt</h2></summary>
+        <p class="muted small">Chọn tối đa 10 ảnh; nén theo định dạng, chất lượng và chiều rộng ở mục trên. Nhận về một file .zip kèm manifest.json.</p>
+        <label class="btn ghost"><input type="file" id="batchFiles" accept="image/png,image/jpeg,image/webp" multiple hidden>Chọn ảnh…</label>
+        <p class="muted small" id="batchPicked"></p>
+        <button class="btn" id="batchRun" disabled>Nén hàng loạt</button>
+        <div class="devresult" id="batchResult" hidden>
+          <table class="mini"><thead><tr><th>Ảnh</th><th>Kết quả</th></tr></thead><tbody id="batchRows"></tbody></table>
+          <a class="btn ghost" id="batchDownload">Tải file .zip</a>
+        </div>
+      </details>
+    </section>
+
+    <!-- Copilot -->
+    <section class="tabpanel" data-panel="copilot" hidden>
+      <div class="card chat">
+        <h2>Copilot</h2>
+        <div class="log" id="chatLog" aria-live="polite"></div>
+        <div class="chips" id="chatChips"></div>
+        <form id="chatForm" class="inline">
+          <input id="chatText" maxlength="400" placeholder="vd. tách nền rồi phóng to 2x" autocomplete="off">
+          <button class="btn" type="submit">Gửi</button>
+        </form>
+      </div>
+    </section>
+
+    <p class="foot muted small">Ảnh được gửi tới Runware và Google Gemini để xử lý; server demo không lưu ảnh. Không tải ảnh riêng tư hoặc nhạy cảm.</p>
+  </aside>
+</main>
+
+<div class="gate" id="gate">
+  <form class="gatebox" id="gateForm">
+    <h1>Pixel Pilot</h1>
+    <p>Bản dùng thử dành cho giảng viên và nhóm. Nhập mã truy cập để bắt đầu.</p>
+    <input id="gateCode" type="password" autocomplete="current-password" placeholder="Mã truy cập" required>
+    <button class="btn primary" type="submit">Vào dùng thử</button>
+    <p class="err" id="gateErr" hidden></p>
+  </form>
+</div>
+
+<div class="toast" id="toast" role="status" hidden></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

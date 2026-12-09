@@ -59,7 +59,7 @@ const RULES: Array<{ test: RegExp; build: () => Omit<FriendlyProviderError, 'det
     })
   },
   {
-    test: /ECONNREFUSED|fetch failed|connect ECONN|127\.0\.0\.1:(8188|9090)|localhost:(8188|9090|11434)|server (is )?(offline|not running)/i,
+    test: /ECONNREFUSED|fetch failed|connect ECONN|127\.0\.0\.1:(8188|9090)|localhost:(8188|9090|11434)|server (is )?(offline|not running)|(ComfyUI|InvokeAI).{0,80}chưa sẵn sàng|Chưa có server local/i,
     build: () => ({
       code: 'local_server_offline',
       message: 'Không kết nối được server AI local (ComfyUI/InvokeAI/Ollama). Hãy bật server hoặc chạy kiểm tra cài đặt.',

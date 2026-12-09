@@ -8,6 +8,7 @@ import { PolicyService } from '../security/PolicyService';
 import { validateImageBuffer } from '../../utils/imageData';
 import { fetchWithTimeout } from '../../utils/fetchWithTimeout';
 import { geminiText, postGemini } from './geminiConfig';
+import { buildCodeGenPrompt, codeGenFileName, stripMarkdownCodeBlocks } from './visionTasks';
 
 export class CodeGenService implements ICodeGenService {
   private static instance: CodeGenService;
@@ -42,19 +43,15 @@ export class CodeGenService implements ICodeGenService {
     await this.policy.requireCloudConsent(provider, 'Image-to-code generation');
     const base64Data = imageBuffer.toString('base64');
 
-    const systemPrompt = `You are an expert Frontend Engineer and UI/UX Designer.
-Analyze this UI screenshot or wireframe mockup with extreme precision.
-Generate modern, pixel-faithful, responsive, and accessible code using ${framework}.
-Use modern Tailwind CSS utility classes with sleek gradients, nice shadows, rounded corners and clean typography.
-Output ONLY the clean source code inside a single markdown code block (\`\`\`tsx or \`\`\`html). No explanations before or after.`;
+    const systemPrompt = buildCodeGenPrompt(framework);
 
     const generatedCode = provider === 'gemini'
       ? await this.callGeminiVision(apiKey, base64Data, imageMimeType, systemPrompt)
       : await this.callOpenAIVision(apiKey, base64Data, imageMimeType, systemPrompt);
     if (!generatedCode.trim()) throw new Error('Image-to-code provider returned no code.');
 
-    const cleanCode = this.stripMarkdownCodeBlocks(generatedCode);
-    const suggestedFileName = framework === 'react-tailwind' ? 'GeneratedComponent.tsx' : 'generated_mockup.html';
+    const cleanCode = stripMarkdownCodeBlocks(generatedCode);
+    const suggestedFileName = codeGenFileName(framework);
 
     return {
       code: cleanCode,
@@ -135,20 +132,6 @@ Output ONLY the clean source code inside a single markdown code block (\`\`\`tsx
 
     const json = await res.json() as any;
     return json?.choices?.[0]?.message?.content || '';
-  }
-
-  private stripMarkdownCodeBlocks(raw: string): string {
-    let clean = raw.trim();
-    if (clean.startsWith('```')) {
-      const firstLineEnd = clean.indexOf('\n');
-      if (firstLineEnd !== -1) {
-        clean = clean.substring(firstLineEnd + 1);
-      }
-    }
-    if (clean.endsWith('```')) {
-      clean = clean.substring(0, clean.lastIndexOf('```')).trim();
-    }
-    return clean;
   }
 
   private getFallbackTemplate(framework: string): string {

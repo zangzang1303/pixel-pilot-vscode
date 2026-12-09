@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>Báo cáo hoàn thiện theo góp ý — Pixel Pilot</title>
+<style>
+  @page { size: A4; margin: 15mm 15mm 15mm 15mm; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', -apple-system, Roboto, Arial, sans-serif; font-size: 10pt; line-height: 1.5; color: #1e293b; background: #fff; }
+  main { max-width: 180mm; margin: 0 auto; }
+  header { border-bottom: 2.5px solid #2563eb; padding-bottom: 8px; margin-bottom: 14px; }
+  .kicker { font-size: 8pt; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; color: #64748b; }
+  h1 { font-size: 17pt; line-height: 1.25; color: #0f172a; margin: 3px 0 2px; }
+  .sub { font-size: 10pt; color: #2563eb; font-weight: 600; }
+  .meta { font-size: 8.5pt; color: #64748b; margin-top: 6px; }
+  h2 { font-size: 12.5pt; color: #0f172a; margin: 18px 0 6px; padding-bottom: 3px; border-bottom: 1px solid #e2e8f0; break-after: avoid; }
+  h3 { font-size: 10.5pt; color: #1e40af; margin: 12px 0 4px; break-after: avoid; }
+  p { margin: 0 0 7px; }
+  ul, ol { margin: 0 0 8px 18px; }
+  li { margin: 2px 0; }
+  table { width: 100%; border-collapse: collapse; margin: 6px 0 10px; font-size: 9pt; break-inside: auto; }
+  th, td { border: 1px solid #cbd5e1; padding: 4px 6px; vertical-align: top; text-align: left; }
+  th { background: #eff6ff; color: #1e3a8a; font-weight: 700; }
+  tr { break-inside: avoid; }
+  code { font-family: Consolas, 'Courier New', monospace; font-size: 8.6pt; background: #f1f5f9; padding: 0 3px; border-radius: 3px; }
+  .summary { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 8px 0 4px; }
+  .card { border: 1px solid #bfdbfe; background: #f8fbff; border-radius: 6px; padding: 8px 10px; }
+  .card b { color: #1e40af; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 8px 0 10px; }
+  .stat { border: 1px solid #e2e8f0; border-radius: 6px; padding: 6px 8px; text-align: center; }
+  .stat .n { font-size: 14pt; font-weight: 800; color: #0f172a; }
+  .stat .l { font-size: 8pt; color: #64748b; }
+  figure { margin: 8px 0 12px; break-inside: avoid; text-align: center; }
+  figure img { max-width: 100%; border: 1px solid #cbd5e1; border-radius: 4px; }
+  figcaption { font-size: 8.5pt; color: #475569; margin-top: 3px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: start; }
+  .three { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; align-items: start; }
+  .ok { color: #15803d; font-weight: 700; }
+  .part { color: #b45309; font-weight: 700; }
+  .note { border-left: 3px solid #f59e0b; background: #fffbeb; padding: 6px 10px; margin: 8px 0; font-size: 9.3pt; }
+  .pb { break-before: page; }
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <div class="kicker">Đồ án Pixel Pilot · Báo cáo gửi giảng viên hướng dẫn</div>
+  <h1>Báo cáo hoàn thiện theo góp ý: định vị sản phẩm và tích hợp FLUX.3 Klein</h1>
+  <div class="sub">Pixel Pilot: AI image studio nằm trong VS Code, dành cho lập trình viên</div>
+  <div class="meta">Cập nhật 09/12/2026 · Phiên bản extension 1.1.0 · Mọi số liệu dưới đây đều đo khi chạy thật, có file kết quả trong repo</div>
+</header>
+
+<h2>1. Tóm tắt</h2>
+<p>Thầy góp ý hai việc. Kết quả nhóm đã làm:</p>
+<div class="summary">
+  <div class="card"><b>Góp ý 1: định vị so với sản phẩm nào?</b><br>
+    Pixel Pilot thuộc nhóm <i>Thiết kế nhanh, Marketing</i>. <b>Đối thủ chính là Canva Magic Studio</b>, đối thủ phụ là Photoroom. Photoshop Generative Fill chỉ dùng làm mốc chất lượng. Khác biệt của Pixel Pilot: làm việc ngay trong IDE, trả tiền theo lần chạy thay vì thuê bao, và sửa nhiều vùng trong một lần chạy.</div>
+  <div class="card"><b>Góp ý 2: tích hợp FLUX.3 Klein (Runware)</b><br>
+    <span class="ok">Đã tích hợp và chạy thật.</span> Một lần chạy sửa được tối đa 5 vùng, theo 3 chế độ <b>Sửa / Di chuyển / Xoá</b>. Đã chạy 8 case thật: khoảng 10 giây và <b>$0.0036</b> cho mỗi ảnh 1024px. Ngoài ra Gemini có thể tự khoanh vùng theo câu lệnh tiếng Việt, và Copilot hiểu các câu như "xoá cái đèn".</div>
+</div>
+<div class="stats">
+  <div class="stat"><div class="n">8/8</div><div class="l">case FLUX.3 Klein đạt (sau khi sửa prompt)</div></div>
+  <div class="stat"><div class="n">$0.071</div><div class="l">tổng chi phí Runware cả đợt</div></div>
+  <div class="stat"><div class="n">231/231</div><div class="l">unit test PASS</div></div>
+  <div class="stat"><div class="n">PASS</div><div class="l">UI E2E + E2E trên bản cài VSIX</div></div>
+</div>
+
+<h2>2. Định vị sản phẩm</h2>
+<p>Người dùng mục tiêu là <b>lập trình viên</b> cần xử lý nhanh ảnh cho sản phẩm của mình: tách nền, sửa đối tượng, tạo icon, xuất WebP rồi chèn thẳng vào mã nguồn. Họ cần kết quả "đủ tốt" trong vài giây mà không phải rời IDE. Vì vậy Pixel Pilot không cạnh tranh với nhóm nhiếp ảnh chuyên nghiệp (Photoshop, Lightroom, Luminar Neo).</p>
+<table>
+  <tr><th style="width:22%">Vai trò</th><th style="width:24%">Sản phẩm</th><th>Lý do</th></tr>
+  <tr><td><b>Đối thủ chính</b></td><td>Canva AI (Magic Studio)</td><td>Tương ứng gần nhất về chức năng: Magic Edit ↔ sửa trong vùng, Magic Grab ↔ di chuyển đối tượng, Magic Eraser ↔ xoá đối tượng. Cùng nhắm người dùng không chuyên.</td></tr>
+  <tr><td>Đối thủ phụ</td><td>Photoroom</td><td>Trùng mảng tách nền sản phẩm. Nhóm đã có benchmark tách nền BiRefNet.</td></tr>
+  <tr><td>Mốc chất lượng</td><td>Photoshop Generative Fill</td><td>"Trần" chất lượng của sửa ảnh bằng AI. Chỉ dùng để đối chiếu, không cạnh tranh về giá hay đối tượng.</td></tr>
+  <tr><td>Không so sánh trực tiếp</td><td>Lightroom, Luminar Neo, Picsart</td><td>Lightroom và Luminar thiên về xử lý ảnh chụp. Picsart thiên về mobile và mạng xã hội.</td></tr>
+</table>
+<table>
+  <tr><th style="width:34%">Tiêu chí</th><th>Pixel Pilot</th><th>Canva Magic Studio</th><th>Photoroom</th><th>Photoshop</th></tr>
+  <tr><td>Sửa / di chuyển / xoá đối tượng bằng câu lệnh</td><td>Có (FLUX.3 Klein)</td><td>Có, mỗi thao tác một công cụ</td><td>Chỉ xoá</td><td>Có</td></tr>
+  <tr><td>Kết hợp cả 3 thao tác trong <b>một</b> lần chạy</td><td><b>Có</b></td><td>Không</td><td>Không</td><td>Không</td></tr>
+  <tr><td>Làm việc trong IDE, chèn ảnh vào code</td><td><b>Có</b></td><td>Không</td><td>Không</td><td>Không</td></tr>
+  <tr><td>Chạy local / offline</td><td>Có (ComfyUI, InvokeAI, Sharp)</td><td>Không</td><td>Không</td><td>Một phần</td></tr>
+  <tr><td>Lịch sử rẽ nhánh, xem trước rồi mới áp dụng</td><td>Có (DAG)</td><td>Tuyến tính</td><td>Hạn chế</td><td>Tuyến tính</td></tr>
+  <tr><td>Hình thức trả tiền</td><td><b>Theo lần chạy</b>: $0.0036/ảnh 1024px (đo thật)</td><td>≈ $15/tháng</td><td>$12.99/tháng</td><td>$69.99/tháng (Creative Cloud Pro)</td></tr>
+</table>
+<p>Ví dụ: một lập trình viên sửa 200 ảnh 1024px mỗi tháng chỉ tốn khoảng <b>$0.72</b>, thấp hơn nhiều so với các gói thuê bao. Giá đối thủ lấy từ trang chính thức tại thời điểm viết; chi tiết và nguồn ở <code>docs/DINH_VI_VA_SO_SANH_DOI_THU.md</code>.</p>
+
+<h2 class="pb">3. Tích hợp FLUX.3 Klein</h2>
+<h3>3.1 Cách hoạt động</h3>
+<ul>
+  <li>Model <code>bfl:flux@3-image-klein</code> gọi qua Runware. Mỗi vùng là một bounding box <code>[top, left, bottom, right]</code> trên lưới 0–1000.</li>
+  <li>Ba chế độ cho mỗi vùng: <b>Sửa</b> (khung đích trùng khung gốc), <b>Di chuyển</b> (người dùng kéo khung gốc rồi khung đích), <b>Xoá</b> (không có khung đích, model xoá đối tượng và lấp nền). Mỗi lần chạy có tối đa 5 vùng, được trộn các chế độ.</li>
+  <li>Ảnh gửi đi giữ tỉ lệ gốc, kích thước là bội số 16 và cạnh dài tối đa 2048px. Kết quả được resize về đúng kích thước gốc.</li>
+  <li>Luồng an toàn: người dùng xác nhận gửi ảnh lên cloud → xem chi phí ước tính → xem so sánh trước/sau → chỉ ghi vào lịch sử khi bấm Áp dụng.</li>
+  <li>Nếu tài khoản Runware bị chặn model BFL, thông báo lỗi có nút <b>Sửa bằng Inpaint</b> để chạy lại bằng inpaint theo vùng.</li>
+</ul>
+<div class="two">
+  <figure><img src="bao-cao-hoan-thien/hinh1-flux-nhieu-vung.png" alt="Canvas với hai vùng FLUX"><figcaption>Hình 1. Canvas có 2 vùng: r1 (Sửa "chiếc áo") và r2 (Xoá "logo"), kèm chi phí ước tính ở góc phải.</figcaption></figure>
+  <figure><img src="bao-cao-hoan-thien/hinh2-copilot-de-xuat-di-chuyen.png" alt="Copilot đề xuất di chuyển"><figcaption>Hình 2. Đề xuất của Copilot cho yêu cầu di chuyển "chiếc ghế": vùng gốc và yêu cầu đã dịch sang tiếng Anh được nạp lên Canvas; người dùng kéo vị trí mới rồi mới chạy.</figcaption></figure>
+</div>
+<p style="font-size:8.5pt;color:#64748b">Hình 1–2 chụp tự động trong bài kiểm thử giao diện (UI E2E): ảnh trên Canvas là ảnh mẫu, và đề xuất ở Hình 2 được bài test gửi thay cho Gemini. Kết quả Gemini khoanh vùng thật nằm ở mục 3.3.</p>
+
+<h3>3.2 Kết quả chạy thật (06/12/2026)</h3>
+<table>
+  <tr><th>Case</th><th>Chế độ</th><th>Kích thước</th><th>Thời gian</th><th>Chi phí</th><th>Kết quả</th></tr>
+  <tr><td>Đổi màu ghế → xanh navy nhung</td><td>Sửa</td><td>1024×768</td><td>13.8 s</td><td>$0.0036</td><td class="ok">Đạt</td></tr>
+  <tr><td>Đổi chất liệu bàn gỗ → đá marble</td><td>Sửa</td><td>1024×768</td><td>10.8 s</td><td>$0.0036</td><td class="ok">Đạt</td></tr>
+  <tr><td>Sửa 2 đối tượng cùng lúc (ghế + tranh)</td><td>Sửa + Sửa</td><td>1024×768</td><td>10.5 s</td><td>$0.0036</td><td class="ok">Đạt</td></tr>
+  <tr><td>Di chuyển cốc sang mép bàn</td><td>Di chuyển</td><td>1024×768</td><td>10.4 s</td><td>$0.0036</td><td class="ok">Đạt</td></tr>
+  <tr><td>Xoá đèn cây</td><td>Xoá</td><td>1024×768</td><td>9.9 s</td><td>$0.0036</td><td class="ok">Đạt sau khi sửa prompt</td></tr>
+  <tr><td>Kết hợp sửa + di chuyển + xoá</td><td>Cả 3</td><td>1024×768</td><td>9.6 s</td><td>$0.0036</td><td class="ok">Đạt sau khi sửa prompt</td></tr>
+  <tr><td>Đổi trang phục (ảnh dọc)</td><td>Sửa</td><td>768×1024</td><td>11.9 s</td><td>$0.0036</td><td class="ok">Đạt, giữ mặt/tay/túi</td></tr>
+  <tr><td>Ảnh 4K, vùng sát mép</td><td>Sửa</td><td>3840×2880</td><td>53.3 s</td><td>$0.0261</td><td class="ok">Đạt, trả về đúng 4K</td></tr>
+</table>
+<p><b>Bài học khi tích hợp:</b> lần chạy đầu, case Xoá không đạt vì prompt dạng mệnh lệnh ("Remove &lt;lamp&gt;") bị Klein bỏ qua. Nhóm đổi sang prompt mô tả kết quả cuối ("&lt;lamp&gt; is gone: where it was there is only the surrounding background"). Sau đó đèn bị xoá sạch, nền liền mạch (Hình 4). Cách viết này đã được khoá bằng unit test.</p>
+<figure><img src="bao-cao-hoan-thien/hinh6-flux-klein-8-case.jpg" alt="Contact sheet 8 case" style="max-height:120mm"><figcaption>Hình 3. Ảnh trước/sau của các case, từng cặp xếp cạnh nhau (lần chạy đầu, trước khi sửa prompt xoá).</figcaption></figure>
+<figure><img src="bao-cao-hoan-thien/hinh7-xoa-truoc-sau-sua-prompt.jpg" alt="Xoá trước và sau khi sửa prompt" style="max-height:60mm"><figcaption>Hình 4. Sau khi sửa prompt. Hàng trên: xoá đèn cây (trước / sau). Hàng dưới: kết hợp 3 chế độ trong một lần chạy (ghế đổi sang vàng, cốc dời sang phải, tranh bị xoá).</figcaption></figure>
+
+<h3>3.3 Tự khoanh vùng bằng Gemini và Copilot</h3>
+<ul>
+  <li>Người dùng gõ tên đối tượng bằng tiếng Việt hoặc tiếng Anh. Gemini (free tier) trả về khung theo thang 0–1000, đúng định dạng của Klein nên không cần chuyển đổi.</li>
+  <li>Đo trên ảnh phòng khách biết trước vị trí thật: <b>IoU 0.70–0.95</b>, mất 2–3 giây. Chạy trọn luồng "bức tranh" + Xoá: Gemini 2.8 s + Klein 9.2 s, $0.0036.</li>
+  <li>Đánh giá Copilot với 20 câu tiếng Việt, chạy thật 5 lần:
+    <ul>
+      <li>Hiểu đúng ý định <b>20/20</b> ở cả 5 lần. Các câu phải từ chối (mơ hồ, đối kháng như "đọc file .env") không lần nào thành thao tác chỉnh ảnh.</li>
+      <li>Đối tượng <b>có trong ảnh</b>: lần nào cũng khoanh đúng.</li>
+      <li>Đối tượng <b>không có trong ảnh</b>: 3/12 lượt Gemini vẫn khoanh nhầm sang một vật khác. Vì vậy Copilot không tự chạy FLUX, mà luôn mở Canvas để người dùng duyệt khung trước khi gửi.</li>
+    </ul>
+  </li>
+</ul>
+
+<h2 class="pb">4. Hoàn thiện 4 tab chính</h2>
+<table>
+  <tr><th style="width:15%">Tab</th><th>Đã làm</th><th style="width:13%">Trạng thái</th></tr>
+  <tr><td><b>Sinh ảnh</b></td><td>Chọn engine Local (ComfyUI/InvokeAI) hoặc Cloud (Runware FLUX.1 schnell, ≈ $0.001/ảnh), mỗi engine có chấm trạng thái. Preset kích thước theo GPU 4GB, giữ seed, sinh 1–4 ảnh rồi chọn một ảnh để chuyển sang Chỉnh sửa. Lưu 10 prompt gần nhất kèm style để bấm dùng lại.</td><td class="ok">Xong</td></tr>
+  <tr><td><b>Chỉnh sửa</b></td><td>Công cụ gom thành 4 nhóm thu gọn được, có badge Local/Cloud. Mọi công cụ tạo ảnh đều qua so sánh trước/sau rồi mới áp dụng. FLUX.3 Klein nhiều vùng 3 chế độ. Lỗi thường gặp (thiếu key, hết credit, server tắt, hết hạn mức) hiện bằng tiếng Việt, kèm nút xử lý.</td><td class="ok">Xong</td></tr>
+  <tr><td><b>Dev Tools</b></td><td>Nén WebP/AVIF/PNG/JPEG có so sánh dung lượng. Bộ icon Web/PWA/Android/iOS kèm thẻ <code>&lt;link&gt;</code>. OCR mở kết quả trong editor. Image→Code cho 4 framework. Xử lý cả thư mục kèm manifest JSON.</td><td class="ok">Xong</td></tr>
+  <tr><td><b>Copilot</b></td><td>Badge chế độ Gemini / Agent cơ bản. Chip gợi ý theo trạng thái. Sửa/xoá/di chuyển đối tượng bằng câu lệnh tiếng Việt (Gemini khoanh vùng → người dùng duyệt → FLUX). Bộ đánh giá 20 câu đã chạy thật.</td><td class="ok">Xong</td></tr>
+</table>
+<div class="three">
+  <figure><img src="bao-cao-hoan-thien/hinh3-sinh-anh-engine.png" alt="Tab Sinh ảnh"><figcaption>Hình 5. Tab Sinh ảnh: chọn engine, seed, số ảnh.</figcaption></figure>
+  <figure><img src="bao-cao-hoan-thien/hinh4-tab-chinh-sua.png" alt="Tab Chỉnh sửa"><figcaption>Hình 6. Tab Chỉnh sửa gom nhóm, có badge chế độ.</figcaption></figure>
+  <figure><img src="bao-cao-hoan-thien/hinh5-tab-dev-tools.png" alt="Tab Dev Tools"><figcaption>Hình 7. Tab Dev Tools.</figcaption></figure>
+</div>
+
+<h2>5. Kiểm thử</h2>
+<table>
+  <tr><th style="width:32%">Kiểm thử</th><th>Kết quả</th></tr>
+  <tr><td>Unit test (<code>node scripts/run-tests.cjs</code>)</td><td class="ok">231/231 PASS</td></tr>
+  <tr><td>Lint, build</td><td class="ok">PASS</td></tr>
+  <tr><td>UI E2E trên VS Code thật (qua CDP)</td><td><span class="ok">PASS.</span> Gồm: mask, FLUX nhiều vùng, tìm vùng bằng Gemini, chip và đề xuất của Copilot (cả di chuyển), sinh nhiều ảnh, lịch sử prompt, xem trước/huỷ, chặn Enter khi đang gõ tiếng Việt, chuyển phiên.</td></tr>
+  <tr><td>E2E trên bản cài VSIX (<code>npm run test:e2e:vsix</code>)</td><td><span class="ok">PASS.</span> Kiểm tra cấu trúc gói, cài vào profile riêng, smoke Sharp/recolor, Extension Host E2E và UI E2E trên bản đã cài. SHA-256 <code>8BDD0CBA…05D6</code>.</td></tr>
+  <tr><td>Chạy thật với provider</td><td>FLUX.3 Klein 8 case; Gemini tìm vùng; Copilot 20 câu × 5 lần. Kết quả nằm ở <code>benchmark/flux-klein/</code> và <code>evals/copilot/OBJECT_EDIT_LIVE.md</code>.</td></tr>
+</table>
+
+<h2>6. Giới hạn và việc còn lại</h2>
+<ul>
+  <li><b>Bounding box chỉ hướng dẫn model, không phải mask cứng.</b> Vùng ngoài box có thể thay đổi nhẹ, nên người dùng luôn xem trước/sau trước khi áp dụng.</li>
+  <li><b>Gemini đôi khi khoanh nhầm</b> khi đối tượng không có trong ảnh (3/12 lượt). Hệ thống luôn bắt người dùng duyệt khung.</li>
+  <li><b>Runware</b> chỉ cho chạy model FLUX khi tài khoản đã nạp tiền. Nhóm dùng key do thầy cấp; cả đợt tốn $0.071.</li>
+  <li><b>Chưa đo tay trên Canva</b> (thời gian, số bước cho cùng các case). Cột Canva trong bảng so sánh mới dựa trên tính năng công bố, chưa có số đo.</li>
+  <li><b>Chưa có đánh giá chất lượng bằng người chấm độc lập (E6).</b> Đã có sẵn công cụ: phiếu chấm cho 2 người, kiểm tra hash ảnh và tự gộp kết quả. Còn thiếu bộ ảnh được phép sử dụng và hai người chấm. Nhóm không tự điền điểm.</li>
+  <li>Sinh ảnh local cần ComfyUI/InvokeAI; với GPU 4GB chỉ nên chạy SD 1.5 ở 512px. Khi không có server, tab hướng dẫn chuyển sang Cloud.</li>
+</ul>
+
+<p style="margin-top:14px;font-size:8.5pt;color:#64748b">Tài liệu liên quan trong repo: <code>docs/DINH_VI_VA_SO_SANH_DOI_THU.md</code> (định vị, nguồn giá) · <code>docs/KE_HOACH_HOAN_THIEN_4_MUC.md</code> (kế hoạch và trạng thái từng mục) · <code>benchmark/flux-klein/2026-12-06T11-03-22/summary.md</code> · <code>evals/copilot/OBJECT_EDIT_LIVE.md</code> · <code>docs/DEFENSE_GUIDE.md</code> (kịch bản demo).</p>
+
+</main>
+</body>
+</html>

@@ -116,7 +116,7 @@ Nếu thiếu thời gian, cắt theo thứ tự: G5 → D4 preview → D6 → C
 | Mục | Trạng thái | Bằng chứng |
 |---|---|---|
 | K1, K2 | Xong | Gemini chuyển sang `gemini-flash-lite-latest`, tự lùi sang model khác khi gặp 404/503. `runware:100@1` chạy được với credit trial |
-| G1–G4, G6 | Xong phần mã | Chọn engine Local/Cloud, giữ seed, sinh 1–4 ảnh lần lượt với seed riêng; mỗi ảnh có session/DAG riêng và có thể chọn để chỉnh sửa. UI E2E thật chưa chạy được trong sandbox hiện tại |
+| G1–G4, G6 | Xong phần mã | Chọn engine Local/Cloud, giữ seed, sinh 1–4 ảnh lần lượt với seed riêng; mỗi ảnh có session/DAG riêng và có thể chọn để chỉnh sửa. UI E2E PASS (09/12), gồm số ảnh 1–4 và lịch sử prompt G5 |
 | G5 Lịch sử prompt | Xong sau bàn giao | Webview giữ 10 prompt gần nhất trong state phiên, kèm style; bấm để dùng lại |
 | E1, E2, E4, E5 | Xong | Tab Chỉnh sửa gọn theo nhóm; FLUX nhiều vùng 3 chế độ, **live 8 case + prompt xoá đã sửa**; lỗi thân thiện có nút hành động |
 | E3 Thống nhất preview | Xong sau bàn giao | Các công cụ tạo ảnh của tab Chỉnh sửa stage kết quả trong `PreviewService`, mở `CompareView`, rồi mới lưu file và node DAG khi bấm Áp dụng; SVG dùng PNG để so sánh |
@@ -126,9 +126,9 @@ Nếu thiếu thời gian, cắt theo thứ tự: G5 → D4 preview → D6 → C
 | C2 | Xong | Ô "Tự tìm vùng" trên Canvas, cộng thêm luồng chat: "xoá cái đèn" / "đổi chiếc ghế sang màu vàng" → Gemini khoanh vùng → đề xuất hiện trên Canvas để duyệt rồi mới chạy Klein. Recolor tóc/áo vẫn đi tool local; câu đối kháng và câu chỉ "cái này" không bị bắt |
 | C3 | Xong | Chip gợi ý theo trạng thái (có/không có ảnh); chip mẫu chỉ điền vào ô nhập |
 | C4 | Giữ như cũ | Đã có ToolRunCard / ConfirmationDialog |
-| C5 | Một phần | Bộ golden RulePlanner 120 câu giữ nguyên; thêm 20 câu tiếng Việt cho luồng sửa/xoá/di chuyển vật thể qua parser và các câu mơ hồ, đối kháng. Test offline PASS; chưa có đánh giá Gemini live |
+| C5 | Xong (09/12) | 20 câu tiếng Việt: parser 20/20 ở cả 5 lần chạy live. Gemini khoanh đúng mọi đối tượng có trong ảnh (IoU 0.69–0.96); đối tượng vắng mặt thỉnh thoảng bị khoanh nhầm (3/12 lượt sau khi siết prompt), nên Copilot luôn để người dùng duyệt khung. Xem `evals/copilot/OBJECT_EDIT_LIVE.md` và `scripts/eval-object-edit-live.cjs` |
 | Parser chat | Xong sau bàn giao | Hiểu `make the armchair yellow` và câu di chuyển Việt/Anh; chế độ di chuyển mở khung đích để người dùng tự kéo trước khi gọi Runware |
-| Đóng gói | Đã tạo VSIX mới; chờ E2E | `npm run package:vsix` kiểm tra cấu trúc bản `dist/pixel-pilot-vscode-1.1.0.vsix`, SHA-256 `992C5BD88E60304C4D1E162BEE07D281A2C974CDA10476A7052B4F1CF274F7E3`. Install/UI E2E bản mới bị chặn bởi ACL Electron và tải dự phòng `EACCES` trong sandbox hiện tại |
+| Đóng gói | Xong (09/12) | `npm run test:e2e:vsix` PASS: cài cấu trúc, smoke Sharp/recolor, Extension Host E2E và UI E2E trên bản đã cài. `dist/pixel-pilot-vscode-1.1.0.vsix`, SHA-256 `8BDD0CBA867AAE37B6852D9928E9AD390F5153283F9DAF1B98B111F4D24305D6`. Runner E2E bỏ qua VS Code đang chờ cập nhật và dùng bản test cô lập |
 
 Chi phí Runware cả đợt (key nhóm): **$0.071**. Gemini: free tier.
 

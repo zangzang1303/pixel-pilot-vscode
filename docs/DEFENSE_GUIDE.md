@@ -1,46 +1,63 @@
 # Hướng dẫn demo và bảo vệ Pixel Pilot
 
-Tài liệu này mô tả kịch bản demo **có điều kiện**. Không trình bày số liệu hoặc capability của provider như kết quả đã kiểm chứng nếu chưa có log, môi trường, model và artifact tương ứng trong [release evidence](COPILOT_RELEASE_EVIDENCE.md). Tiến độ kỹ thuật hiện tại ở [COPILOT_IMPLEMENTATION_PROGRESS.md](COPILOT_IMPLEMENTATION_PROGRESS.md).
+> Cập nhật 09/12/2026. Báo cáo tổng hợp gửi giảng viên: [BAO_CAO_HOAN_THIEN_THEO_GOP_Y.html](BAO_CAO_HOAN_THIEN_THEO_GOP_Y.html) (có bản PDF). Định vị: [DINH_VI_VA_SO_SANH_DOI_THU.md](DINH_VI_VA_SO_SANH_DOI_THU.md).
 
-Trạng thái 07/11/2026: build và 178/178 regression tests pass; VSIX mới qua kiểm tra cấu trúc và cài vào profile VS Code cô lập, nhưng local ComfyUI smoke không kết nối được `127.0.0.1:8188`. Khi trình bày, gọi đây là tiến độ kỹ thuật và demo có điều kiện; chưa tuyên bố đã nghiệm thu provider/model, UI toàn luồng, Windows sạch, chất lượng ảnh hoặc pilot. Hash VSIX và phạm vi kiểm tra nằm trong release evidence.
+Nguyên tắc: chỉ trình bày số liệu đã có file kết quả trong repo. Phân biệt rõ **đo thật**, **ước tính** và **chưa đo**. Không nói "SOTA", "100%" hay "không bao giờ lỗi".
 
-## Chuẩn bị trước buổi demo
+## Trạng thái để nói khi mở đầu
 
-1. Cài VSIX vào VS Code profile cô lập, kiểm tra activation, Sidebar và Studio. Ghi phiên bản VS Code, OS, VSIX SHA-256 và extension ID.
-2. Chọn một ảnh fixture được phép sử dụng. Ghi kích thước, format và hash; không dùng ảnh nhạy cảm.
-3. Chạy `npm.cmd run check` và `npm.cmd run package:vsix:install-smoke`. Kiểm tra từng provider/model thực tế sẽ dùng, gồm capability theo tool.
-4. Nếu demo cloud, chủ sở hữu key tự cấu hình trong SecretStorage và chấp thuận gửi dữ liệu/chi phí. Không ghi key lên màn hình, slide hoặc log.
-5. Chuẩn bị một lượt offline/no-model để cho thấy trạng thái *unavailable* có lý do. Fixture/mock chỉ được giới thiệu là mô phỏng.
-6. Dùng lệnh **Pixel Pilot: Chẩn đoán cấu hình theo tác vụ** để kiểm tra riêng tác vụ/provider sẽ trình bày; lưu nội dung Output `Pixel Pilot Setup Doctor` cùng ghi chú môi trường. Lệnh không gọi dịch vụ cloud.
+- 231/231 unit test, lint, build PASS. UI E2E trên VS Code thật và E2E trên bản cài VSIX PASS (`dist/pixel-pilot-vscode-1.1.0.vsix`, SHA-256 `8BDD0CBA867AAE37B6852D9928E9AD390F5153283F9DAF1B98B111F4D24305D6`).
+- FLUX.3 Klein chạy live 8 case: khoảng 10 giây, $0.0036 mỗi ảnh 1024px. Cả đợt tốn $0.071 tiền Runware.
+- Copilot: 20 câu tiếng Việt, 5 lần chạy live, parser 20/20 ở mọi lần.
+- Chưa có: chấm chất lượng bởi hai người độc lập (E6), số đo tay trên Canva, thử nghiệm trên Windows cài sạch.
 
-## Kịch bản 3–5 phút
+## Chuẩn bị trước buổi demo (30 phút)
 
-| Bước | Thao tác | Điều cần quan sát |
+1. Khởi động lại VS Code nếu đang có bản cập nhật chờ cài.
+2. Kiểm tra key trong SecretStorage: Runware (cho FLUX) và Gemini (cho tìm vùng, OCR, Image→Code, Copilot). Không mở `.env` hay hiện key lên màn hình.
+3. Chạy lệnh **Pixel Pilot: Chẩn đoán cấu hình theo tác vụ** cho các tác vụ sẽ demo.
+4. Chuẩn bị ảnh demo: `benchmark/flux-klein/2026-12-06T11-03-22/scene-livingRoom.png` (phòng khách: ghế, bàn, cốc, tranh, đèn cây) và `scene-portrait.png`.
+5. Mở sẵn báo cáo PDF và `benchmark/flux-klein/2026-12-06T11-03-22/contact-sheet.jpg` để dự phòng khi mạng chậm.
+6. Nếu demo sinh ảnh local thì bật ComfyUI trước. Nếu không, dùng engine Cloud (FLUX.1 schnell, khoảng $0.001/ảnh).
+
+## Kịch bản 5–7 phút
+
+| Bước | Thao tác | Điều cần nói / quan sát |
 | --- | --- | --- |
-| 1. Mở ảnh | Mở Sidebar hoặc Studio, nạp PNG/JPEG fixture. | Ảnh hiển thị và session/node gắn đúng ảnh. |
-| 2. Phân tích và sửa | Chọn một tool đã probe sẵn. Nếu demo remove background bằng ComfyUI/Runware, ghi provider và model được dùng. | Tool run có tiến độ, kết quả khác ảnh gốc và provenance rõ. Khi thiếu model, nếu tác vụ có xử lý cơ bản thì UI phải ghi rõ mode; tác vụ chỉ hỗ trợ model báo unavailable. |
-| 3. So sánh | Mở before/after, xem ảnh gốc và preview; chọn áp dụng hoặc hủy. | Preview và apply là hai trạng thái khác nhau; hủy không thay đổi session. |
-| 4. Lịch sử | Chọn node trước đó, tạo một nhánh chỉnh sửa khác. | DAG quay về artifact đã lưu, không gọi lại provider chỉ để undo/branch. |
-| 5. Giới hạn | Bật offline mode hoặc ngắt provider. | Cloud không được gọi; tool thiếu model báo lỗi hoặc chuyển sang xử lý cơ bản với nhãn rõ, không trả placeholder như thành công. |
+| 1. Định vị (30 s) | Mở slide hoặc mục 2 của báo cáo | Đối thủ chính là Canva Magic Studio; khác biệt là làm trong IDE, trả theo lần chạy, sửa nhiều vùng một lần |
+| 2. Sinh ảnh | Tab Sinh ảnh → chọn engine → chọn style → Ctrl+Enter | Chấm trạng thái engine, seed, chip "Gần đây" để dùng lại prompt; bấm "Chỉnh sửa ảnh này →" chuyển sang tab Chỉnh sửa |
+| 3. FLUX.3 Klein | Mở `scene-livingRoom.png` → **FLUX.3 Box** (phím `X`) → r1 Sửa "armchair", r2 Xoá "floor lamp" → yêu cầu chung → chạy | Chi phí ước tính trước khi chạy; xác nhận gửi cloud; preview trước/sau kèm chi phí thật; chỉ ghi lịch sử khi bấm Áp dụng |
+| 4. Tìm vùng bằng Gemini | Gõ "bức tranh" vào ô **Tự tìm vùng** | Gemini trả khung trong khoảng 3 giây; người dùng kiểm tra rồi mới chạy |
+| 5. Copilot | Tab Copilot → "đổi chiếc ghế sang màu vàng" hoặc "di chuyển cái cốc sang phải" | Copilot mở Canvas với vùng và yêu cầu đã dịch sang tiếng Anh; người dùng duyệt, với Di chuyển thì kéo khung đích |
+| 6. Dev Tools | Nén WebP (xem % giảm dung lượng) → xuất bộ icon Web → Insert to Code | Phục vụ lập trình viên: ảnh vào thẳng `assets/` và mã nguồn |
+| 7. Lịch sử | Mở lịch sử DAG, quay lại node cũ và rẽ nhánh | Quay lại không gọi lại provider |
 
-Inpaint chỉ nên demo khi mask và provider hỗ trợ thật. Recolor chọn lọc cần Python/ONNX/ComfyUI foreground model và chưa có bằng chứng chất lượng bảo vệ da trên tập đại diện. Vectorize cần kiểm tra SVG đầu ra với fixture cụ thể; không khẳng định mọi ảnh bitmap đều thành vector chính xác.
-
-Nếu demo mở rộng khung qua RunwareAdapter, giới thiệu đó là thêm viền màu cục bộ, không phải outpaint bằng model. Mask từ adapter này cũng là tách nhị phân cục bộ. Chỉ trình bày outpaint/model mask khi đúng provider/model và ảnh đầu ra đã được kiểm chứng riêng.
-
-## Cách nói về số liệu
-
-- Chỉ đọc latency/chi phí từ run đã ghi record; phân biệt thời gian đo thật, dự toán và giá trị chưa biết.
-- [Báo cáo benchmark](../benchmark/BENCHMARK_RESULTS.md) và các số liệu trong báo cáo học thuật là tài liệu nghiên cứu/lịch sử. Chúng không thay thế phép đo trên VSIX/provider/model hiện tại. Nếu đưa vào slide, ghi rõ nguồn, phương pháp, ngày chạy và giới hạn.
-- Không cam kết “SOTA”, “100%”, “không bao giờ lỗi”, tốc độ 380 ms hay chi phí $0.0006/ảnh khi chưa có bằng chứng tái lập cho đúng cấu hình demo.
+Nếu Runware hoặc Gemini lỗi trong lúc demo: thông báo lỗi tiếng Việt có nút xử lý (FLUX có nút **Sửa bằng Inpaint**). Chuyển sang ảnh kết quả đã chạy trước trong `benchmark/flux-klein/` và nói rõ đó là kết quả ngày 06/12.
 
 ## Câu hỏi phản biện thường gặp
 
-**Mất Internet có dùng được không?** Các thao tác Sharp cục bộ và provider chạy trên máy có thể tiếp tục nếu dependency sẵn sàng. Tác vụ chỉ có cloud/model sẽ báo không khả dụng; tác vụ có fallback cơ bản phải hiển thị đúng mode và giới hạn chất lượng. Offline mode chặn cloud; không tự động đổi sang kết quả mô phỏng.
+**Vì sao so với Canva mà không phải Photoshop?** Người dùng mục tiêu là lập trình viên cần ảnh "đủ tốt" trong vài giây, giống người dùng Canva. Photoshop chỉ dùng làm mốc chất lượng.
 
-**DAG khác undo tuyến tính thế nào?** Một node lưu quan hệ với node cha và artifact; sau khi quay về node cũ, thao tác mới tạo nhánh. Cần mở lại session để kiểm tra persistence, và không gọi provider lại chỉ vì điều hướng lịch sử.
+**Đã so sánh trực tiếp với Canva chưa?** So sánh tính năng và giá thì có. Số đo thời gian và số bước trên Canva cho cùng các case thì **chưa đo**; cột đó trong tài liệu định vị đang để trống.
 
-**Alpha matting có bảo đảm giữ tóc/vật trong suốt không?** Không. Kết quả phụ thuộc ảnh, model và provider. Đánh giá chất lượng cần ground truth, metric và tập thử riêng; không suy ra từ một ảnh demo.
+**FLUX.3 Klein có giữ nguyên phần ngoài khung không?** Không bảo đảm từng pixel: bounding box hướng dẫn model chứ không phải mask cứng. Vì vậy luôn có bước preview trước/sau. Trong 8 case live, vùng ngoài box gần như giữ nguyên khi nhìn bằng mắt.
 
-**Chi phí cloud là bao nhiêu?** Phụ thuộc provider, model và chính sách giá tại thời điểm chạy. UI phải trình bày ước lượng hoặc chưa biết trước khi chấp thuận, và ghi chi phí thực khi provider trả về.
+**Sao lần đầu xoá không được?** Prompt mệnh lệnh ("Remove `<lamp>`") bị Klein bỏ qua. Đổi sang mô tả kết quả cuối ("`<lamp>` is gone…") thì xoá sạch. Cách viết này đã có unit test khoá lại.
 
-**Khi nào có thể gọi là hoàn thành?** Khi các mục Definition of Done trong [kế hoạch](COPILOT_DEVELOPMENT_PLAN.md) và bảng bằng chứng phát hành đều có kết quả kiểm tra, gồm cài sạch, E2E quan trọng, OS/runtime và ba demo provider/model thật.
+**Gemini khoanh sai thì sao?** Với đối tượng có trong ảnh, các lần đo đều khoanh đúng (IoU 0.69–0.96). Với đối tượng không có trong ảnh, 3/12 lượt bị khoanh nhầm. Vì vậy Copilot không bao giờ tự chạy FLUX mà luôn để người dùng duyệt khung.
+
+**Chi phí thật là bao nhiêu?** $0.0036 mỗi lần sửa ảnh 1024px và $0.0261 với ảnh 4K, theo `cost` Runware trả về. Bảng giá niêm yết cho 1024² là khoảng $0.0024; số đo cao hơn, nguyên nhân chưa xác minh.
+
+**Mất Internet có dùng được không?** Sharp (nén, resize, icon) chạy local. Sinh ảnh chạy được nếu có ComfyUI hoặc InvokeAI. Bật offline mode thì mọi request cloud bị chặn; tác vụ cần cloud báo không khả dụng, không trả ảnh giả.
+
+**Đã đánh giá chất lượng chưa?** Mới có đánh giá bằng mắt của nhóm trên 8 case FLUX. Quy trình chấm hai người độc lập (E6) đã có công cụ (`scripts/quality-review.cjs`, `scripts/quality-eval.cjs`) nhưng chưa có bộ ảnh được phép dùng và người chấm, nên nhóm không công bố điểm.
+
+## Lệnh tái lập số liệu
+
+```powershell
+node scripts/run-tests.cjs                                   # unit test
+node --experimental-websocket scripts/run-ui-e2e.cjs         # UI E2E (đặt PIXEL_PILOT_E2E_SHOTS=<thư mục> để chụp ảnh)
+npm run test:e2e:vsix                                        # đóng gói + E2E trên bản cài
+npm run compile; node scripts/benchmark-flux-klein.cjs --budget 0.10          # FLUX live, tốn tiền Runware
+npm run compile; node scripts/eval-object-edit-live.cjs <scene.png>           # Copilot live, Gemini free tier
+```

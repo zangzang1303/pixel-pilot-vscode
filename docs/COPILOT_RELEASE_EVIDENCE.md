@@ -408,3 +408,16 @@ Working-tree checks after T01?T07 slices and FLUX preview apply/discard wiring:
 | `npm run test:e2e:vsix` | PASS: đóng gói, cài profile cô lập, Sharp/recolor smoke, Extension Host E2E, **Studio UI E2E trên bản đã cài** |
 | VSIX | `dist/pixel-pilot-vscode-1.1.0.vsix`, SHA-256 `F589FBA4A992AEFD80EB12FC5D461E3ECC9D636E8FFB2F795DDE6EA89ADCC430` (hash đổi nếu đóng gói lại) |
 
+
+### Ứng viên VSIX 09/12/2026 (C5 live, G5 UI E2E, runner E2E an toàn)
+
+| Lệnh | Kết quả |
+|---|---|
+| `node scripts/run-tests.cjs` | PASS 231/231 |
+| `npm run lint` | PASS |
+| `node --experimental-websocket scripts/run-ui-e2e.cjs` | PASS: mask, FLUX nhiều vùng, tìm vùng Gemini, chip và đề xuất Copilot (cả di chuyển), sinh 1–4 ảnh, lịch sử prompt G5, preview/discard, IME, chuyển session |
+| `npm run test:e2e:vsix` | PASS: cấu trúc gói, cài profile cô lập, Sharp/recolor smoke, Extension Host E2E, Studio UI E2E trên bản đã cài |
+| `node scripts/eval-object-edit-live.cjs` | 5 lần live: parser 20/20; khoanh vùng 8/10, 10/10, 6/7 (3 ca bỏ qua do 429), 10/10, 8/10 |
+| VSIX | `dist/pixel-pilot-vscode-1.1.0.vsix`, SHA-256 `8BDD0CBA867AAE37B6852D9928E9AD390F5153283F9DAF1B98B111F4D24305D6` |
+
+Môi trường: Windows 11, Node 22.11 (cài tạm `@rolldown/binding-win32-x64-msvc` bằng `--no-save` vì Vite 8 cần Node ≥ 22.12), bản test VS Code 1.85.2 trong `.vscode-test/`. Bản VS Code của máy đang chờ cập nhật nên runner bỏ qua; số tiến trình VS Code của người dùng không đổi trước và sau khi chạy. Chưa phải thử nghiệm OS cài sạch.
