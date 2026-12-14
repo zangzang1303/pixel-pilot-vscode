@@ -122,3 +122,7 @@ npm run test:e2e:vsix                 # đóng gói, cài profile cô lập và 
 - Key chỉ ở server. Có mã truy cập `DEMO_ACCESS_CODE` (bắt buộc khi công khai, khoá IP sau 8 lần sai), ngân sách/ngày, lượt/người/ngày (`DEMO_RUNS_PER_USER`, mặc định 15), ảnh thu nhỏ về 1024px, ảnh luôn được giải mã lại bằng Sharp (không nhận đường dẫn file). Chi tiết: `web-demo/README.md`.
 - Test: `test/webDemo.test.cjs` (key giả, `DEMO_NO_DOTENV=1`, không gọi provider). Đã chạy thật một lượt qua giao diện: FLUX 9.3 s, $0.0036; Copilot "xoá cái đèn" 2.5 s.
 - Deploy: `render.yaml` (Render Blueprint, gói free). Chưa deploy: cần tài khoản Render của nhóm và push code.
+
+### Copilot hội thoại nhiều lượt (14/12/2026, đang làm dở)
+
+Xem `docs/handoff/HANDOFF_COPILOT_DIALOG.md` (trạng thái, việc còn lại, quy tắc) và `docs/handoff/HUONG_DAN_VIET_TIN_NHAN_BAO_CAO_THAY.md` (hướng dẫn soạn tin nhắn báo cáo thầy).
