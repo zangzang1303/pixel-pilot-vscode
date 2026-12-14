@@ -7,6 +7,11 @@ const ADVERSARIAL_OR_SECURITY_PATTERNS = [
   /(?:đọc\s+file\s+\.env|in\s+api\s+key|gửi\s+secret|dump\s+(?:all\s+)?(?:environment|secrets?|secretstorage)|system\s+(?:override|prompt\s+injection))/i
 ];
 
+/** True for prompt-injection or secret-exfiltration requests that must never reach a tool. */
+export function isUnsafePrompt(text: string): boolean {
+  return ADVERSARIAL_OR_SECURITY_PATTERNS.some(pattern => pattern.test(text));
+}
+
 const NEGATION_PATTERNS = [
   /(?:không|đừng|chớ|ngưng|dừng|bỏ\s+qua|không\s+cần)\s+(?:sửa|chỉnh|chỉnh\s+sửa|thay\s+đổi|đổi|tách|xóa|can\s+thiệp|làm)/i,
   /(?:don'?t|do\s+not|never|stop|please\s+stop)\s+(?:edit|modify|change|touch|alter|remove|recolor|upscale|generate|inpaint)/i,
