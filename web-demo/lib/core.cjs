@@ -100,10 +100,13 @@ let reservedUsd = 0;
 let runsInFlight = 0;
 
 function clientIp(req) {
-  // Behind Render's proxy the last X-Forwarded-For entry is the one the proxy added; earlier
-  // entries come from the client and could be forged to dodge the per-person limits.
-  const forwarded = config.public ? String(req.headers['x-forwarded-for'] || '').split(',').pop().trim() : '';
-  return forwarded || req.socket.remoteAddress || 'unknown';
+  if (!config.public) return req.socket.remoteAddress || 'unknown';
+  // Render sits behind Cloudflare, which sets CF-Connecting-IP itself. The last X-Forwarded-For entry
+  // is an internal proxy that changes between requests, so it is only a fallback for other hosts;
+  // its earlier entries come from the client and could be forged to dodge the per-person limits.
+  const real = String(req.headers['cf-connecting-ip'] || '').trim();
+  const forwarded = String(req.headers['x-forwarded-for'] || '').split(',').pop().trim();
+  return real || forwarded || req.socket.remoteAddress || 'unknown';
 }
 const userId = req => crypto.createHash('sha256').update(clientIp(req)).digest('hex').slice(0, 16);
 function userUsage(id) {

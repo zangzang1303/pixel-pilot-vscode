@@ -31,7 +31,7 @@ Bộ đếm nằm trong bộ nhớ và trong file đó. Trên Render bản miễ
 
 ## Copilot nhớ gì, ở đâu
 
-- Server giữ ngữ cảnh mỗi phiên trong bộ nhớ: 12 lượt chat, thao tác gần nhất, vật đang nói tới. Phiên hết hạn sau 30 phút không dùng, hoặc khi bấm **Quên ngữ cảnh**. Server khởi động lại thì quên, và Copilot báo điều đó.
+- Server giữ ngữ cảnh mỗi phiên trong bộ nhớ (gắn với mã phiên ngẫu nhiên, không gắn với IP): 12 lượt chat, thao tác gần nhất, vật đang nói tới. Phiên hết hạn sau 30 phút không dùng, hoặc khi bấm **Quên ngữ cảnh**. Server khởi động lại thì quên, và Copilot báo điều đó.
 - Trình duyệt chỉ giữ mã phiên và nội dung chat trong `sessionStorage`, đóng tab là mất. Ảnh không được lưu.
 - Kế hoạch đã duyệt nằm ở server, chỉ chạy một lần và hết hạn sau 10 phút (`DEMO_PLAN_TTL_MS`), nên trình duyệt không thể thêm bước.
 - Câu rõ ràng xử lý bằng luật, không tốn lượt Gemini. Hết lượt hoặc Gemini lỗi thì Copilot vẫn chạy ở "Chế độ cơ bản".

@@ -15,12 +15,13 @@ const { detectRegions } = out('services/ai/RegionDetector');
 const SESSION_TTL_MS = 30 * 60_000;
 const PLAN_TTL_MS = Math.max(1, Number(process.env.DEMO_PLAN_TTL_MS) || 10 * 60_000);
 const MAX_SESSIONS = 500;
-const sessions = new Map(); // `${userId}:${sessionId}` -> { state, plans: Map, usedAt }
+const sessions = new Map(); // sessionId -> { state, plans: Map, usedAt }
 
-function sessionKey(id, body) {
+/** The random session id alone is the key: a visitor's address can change between two messages. */
+function sessionKey(body) {
   const sessionId = String(body.sessionId || '');
-  if (!/^[A-Za-z0-9-]{8,64}$/.test(sessionId)) throw httpError(400, 'Thiếu mã phiên Copilot. Hãy tải lại trang.');
-  return `${id}:${sessionId}`;
+  if (!/^[A-Za-z0-9-]{16,64}$/.test(sessionId)) throw httpError(400, 'Thiếu mã phiên Copilot. Hãy tải lại trang.');
+  return sessionId;
 }
 function openSession(key) {
   const now = Date.now();
@@ -78,7 +79,7 @@ async function objectEditReply(id, request, image) {
 
 async function apiCopilot(req, res, id) {
   const body = await readJson(req, 15 * MB);
-  const key = sessionKey(id, body);
+  const key = sessionKey(body);
   const text = String(body.text || '').trim().slice(0, 400);
   if (!text) throw httpError(400, 'Hãy nhập yêu cầu.');
   const image = body.image ? await decodeImage(body.image) : null;
@@ -115,7 +116,7 @@ async function apiCopilot(req, res, id) {
 /** Run exactly the plan the user approved. Each planId runs once. */
 async function apiCopilotRun(req, res, id) {
   const body = await readJson(req, 15 * MB);
-  const key = sessionKey(id, body);
+  const key = sessionKey(body);
   const session = sessions.get(key);
   const planId = String(body.planId || '');
   const plan = session && session.plans.get(planId);
@@ -158,7 +159,7 @@ async function apiCopilotRun(req, res, id) {
 
 async function apiCopilotReset(req, res, id) {
   const body = await readJson(req, 10_000);
-  sessions.delete(sessionKey(id, body));
+  sessions.delete(sessionKey(body));
   sendJson(res, 200, { ok: true, usage: usageView(id) });
 }
 
