@@ -225,7 +225,16 @@ export class ImageProcessor implements IImageProcessor {
   /**
    * 3. Khử mờ & Làm nét HDR (Multi-Scale Local Contrast & Dynamic Range Expansion)
    */
-  public async enhance(inputBuffer: Buffer, type: 'clarity' | 'hdr' | 'vintage' | 'face_restore' = 'clarity'): Promise<Buffer> {
+  public async enhance(inputBuffer: Buffer, type: 'clarity' | 'hdr' | 'vintage' | 'face_restore' = 'clarity', strength: 'light' | 'normal' | 'strong' = 'normal'): Promise<Buffer> {
+    if (strength !== 'normal') {
+      const once = await this.enhance(inputBuffer, type);
+      if (strength === 'strong') return this.enhance(once, type);
+      // Light: halfway between the original and the enhanced picture. Both keep the same alpha.
+      const before = await sharp(inputBuffer).toColourspace('srgb').ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+      const after = await sharp(once).toColourspace('srgb').ensureAlpha().raw().toBuffer();
+      for (let i = 0; i < after.length; i++) after[i] = (after[i] + before.data[i]) >> 1;
+      return sharp(after, { raw: before.info }).png().toBuffer();
+    }
     if (type === 'hdr') {
       return await sharp(inputBuffer)
         .linear(1.08, 10)

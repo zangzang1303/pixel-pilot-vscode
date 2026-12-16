@@ -36,7 +36,7 @@ const config = {
   dailyBudget: num('DEMO_DAILY_BUDGET_USD', 0.30),
   // DEMO_EDITS_PER_USER is the older name of the per-person Runware limit.
   runsPerUser: num('DEMO_RUNS_PER_USER', num('DEMO_EDITS_PER_USER', 15)),
-  geminiPerUser: num('DEMO_DETECTS_PER_USER', 40),
+  geminiPerUser: num('DEMO_DETECTS_PER_USER', 60),
   maxSide: Math.min(2048, num('DEMO_MAX_SIDE', 1024)),
   maxConcurrentRuns: 2,
   dataDir: env('DEMO_DATA_DIR') || path.join(root, 'web-demo', '.data'),

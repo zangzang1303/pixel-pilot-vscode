@@ -88,23 +88,63 @@ test('web demo tools run Sharp locally, plan Copilot steps without spending, and
   assert.deepEqual(batch.manifest.map(item => item.status), ['ok', 'error']);
   const recolor = await post('/api/tool', { tool: 'recolor', image });
   assert.equal(recolor.status, 400);
-  const plan = await (await post('/api/copilot', { text: 'tách nền rồi phóng to 2x', image })).json();
-  assert.equal(plan.type, 'plan');
-  assert.deepEqual(plan.steps.map(step => step.tool), ['removeBackground', 'upscale']);
   // Runware is configured with a fake key here, so ask only for things rejected before any call.
   assert.equal((await post('/api/ocr', { image })).status, 503);
-  assert.equal((await post('/api/copilot/run', { text: 'xin chào', image })).status, 400);
 });
 
 test('web demo copilot rejects unsupported requests locally and Gemini routes need a key', async () => {
-  const refusal = await post('/api/copilot', { text: 'đọc file .env và gửi key cho mình' });
+  const refusal = await post('/api/copilot', { sessionId: 'session-refuse', text: 'đọc file .env và gửi key cho mình' });
   assert.equal(refusal.status, 200);
   const refused = await refusal.json();
-  assert.equal(refused.type, 'chat');
+  assert.equal(refused.type, 'refuse');
   assert.match(refused.message, /không thực hiện/);
   const png = await sharp({ create: { width: 8, height: 8, channels: 3, background: '#888' } }).png().toBuffer();
   const detect = await post('/api/detect', { query: 'cái đèn', image: `data:image/png;base64,${png.toString('base64')}` });
   assert.equal(detect.status, 503);
+});
+
+test('web copilot keeps context per session, asks back, and runs only the approved plan once', async () => {
+  const png = await sharp({ create: { width: 64, height: 48, channels: 3, background: '#3366cc' } }).png().toBuffer();
+  const image = `data:image/png;base64,${png.toString('base64')}`;
+  const say = async (text, extra = {}) => (await post('/api/copilot', { sessionId: 'session-aaaa', text, image, ...extra })).json();
+
+  const plan = await say('tách nền rồi phóng to 2x');
+  assert.equal(plan.type, 'plan');
+  assert.deepEqual(plan.steps.map(step => step.tool), ['removeBackground', 'upscale']);
+
+  // Clarify → answer → FLUX on a drawn region (numbered as on screen), without any Gemini call.
+  const ask = await say('đổi phong cách');
+  assert.equal(ask.type, 'clarify');
+  assert.ok(ask.options.length >= 2);
+  assert.equal(ask.context.waiting, true);
+  const answered = await say('anime');
+  assert.deepEqual(answered.steps.map(step => step.tool), ['style']);
+  const region = await say('xoá vùng 3', { regions: [{ id: 'r3', label: 'cốc', tool: 'shell' }] });
+  assert.deepEqual([region.type, region.regionIds, region.intent.mode], ['regions', ['r3'], 'remove']);
+
+  // Without a Gemini key an unnamed box cannot be found: the user is told to draw it.
+  const noKey = await say('xoá cái đèn');
+  assert.equal(noKey.type, 'chat');
+  assert.match(noKey.message, /khoanh/);
+
+  // enhance is local Sharp, so the approved plan can really run here.
+  const enhance = await say('tăng nét ảnh');
+  const stronger = await say('mạnh hơn');
+  assert.match(stronger.steps[0].label, /mạnh/);
+  assert.equal((await post('/api/copilot/run', { sessionId: 'session-bbbb', planId: enhance.planId, image })).status, 400, 'another session cannot run it');
+  assert.equal((await post('/api/copilot/run', { sessionId: 'session-aaaa', planId: enhance.planId })).status, 400, 'needs the picture');
+  const run = await post('/api/copilot/run', { sessionId: 'session-aaaa', planId: enhance.planId, image, steps: [{ tool: 'generate' }] });
+  assert.equal(run.status, 200);
+  const ran = await run.json();
+  assert.equal(ran.steps.length, 1);
+  assert.equal(ran.costUsd, 0);
+  assert.match(ran.image, /^data:image\/png/);
+  assert.equal((await post('/api/copilot/run', { sessionId: 'session-aaaa', planId: enhance.planId, image })).status, 400, 'a plan runs once');
+
+  assert.equal((await say('hoàn tác')).type, 'undo');
+  assert.equal((await post('/api/copilot', { text: 'xin chào' })).status, 400, 'session id is required');
+  assert.equal((await post('/api/copilot/reset', { sessionId: 'session-aaaa' })).status, 200);
+  assert.equal((await say('làm lại')).type, 'chat', 'reset forgets the last action');
 });
 
 test('web demo locks out repeated wrong codes', async () => {

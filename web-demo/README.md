@@ -1,15 +1,15 @@
 # Pixel Pilot Web Demo
 
-Bản dùng thử trên trình duyệt cho giảng viên và nhóm, có đủ 4 tab như extension. Người dùng không cần cài VS Code hay có key riêng.
+Bản dùng thử trên trình duyệt cho giảng viên và nhóm, có ba tab công cụ và khung chat Copilot dùng được ở mọi tab. Người dùng không cần cài VS Code hay có key riêng.
 
 | Tab | Chức năng trên web |
 |---|---|
 | **Sinh ảnh** | Prompt tiếng Việt hoặc tiếng Anh (Gemini dịch), preset phong cách, kích thước, 1–4 ảnh, giữ seed, lịch sử prompt; FLUX.1 schnell trên Runware |
 | **Chỉnh sửa** | FLUX.3 Klein nhiều vùng (Sửa / Di chuyển / Xoá) và Inpaint theo vùng; tự tìm vùng bằng Gemini; xoá nền, upscale ×2/×4, thay nền, style, vectorize SVG, edges, depth, caption (Runware); enhance, extend (Sharp, miễn phí); xem trước/sau, lịch sử, tải về |
 | **Dev Tools** | Nén WebP/AVIF/PNG/JPEG kèm bảng so sánh; bộ icon (favicon, PWA, iOS, Android) dạng zip kèm thẻ HTML; Image→Code (React/HTML/Vue + Tailwind) có xem trước trong iframe sandbox; OCR; xử lý hàng loạt tối đa 10 ảnh ra zip |
-| **Copilot** | Gõ yêu cầu tiếng Việt ("xoá cái đèn", "xoá nền rồi phóng to"); server dùng chính parser và RulePlanner của extension để lập kế hoạch, người dùng duyệt rồi mới chạy |
+| **Copilot** (khung chat bên phải, trên điện thoại là tấm trượt) | Trò chuyện nhiều lượt bằng tiếng Việt: hỏi lại khi thiếu thông tin ("đổi màu cái ghế" → chọn màu), hiểu "mạnh hơn", "xoá nó đi", "làm lại", "hoàn tác", "@vùng 1 thành chậu cây". Luôn cho duyệt kế hoạch và chi phí trước khi chạy |
 
-Server dùng lại đúng code đã build của extension (`out/`): RunwareAdapter, ImageProcessor, RegionDetector, RulePlanner, các prompt Gemini (`visionTasks`), preset icon. Có hai việc chỉ làm được trong extension: chạy model cục bộ (engine Local/ONNX, ví dụ đổi màu recolor) và chèn kết quả vào mã nguồn trong workspace.
+Server dùng lại đúng code đã build của extension (`out/`): RunwareAdapter, ImageProcessor, RegionDetector, lõi hội thoại Copilot (`out/services/copilot/dialog`), các prompt Gemini (`visionTasks`), preset icon. Có hai việc chỉ làm được trong extension: chạy model cục bộ (engine Local/ONNX, ví dụ đổi màu recolor) và chèn kết quả vào mã nguồn trong workspace.
 
 Chi phí đo thật trên Runware (ảnh 1024px): sinh ảnh $0.001; xoá nền $0.0006; upscale ×2 $0.0006; FLUX.3 Klein $0.0036; inpaint $0.0015; thay nền / style $0.001; depth $0.0013; caption $0.0074; vectorize $0.01. Gemini đang dùng gói miễn phí.
 
@@ -21,13 +21,20 @@ Chi phí đo thật trên Runware (ảnh 1024px): sinh ảnh $0.001; xoá nền 
 | Phải nhập mã truy cập; sai 8 lần trong 15 phút thì khoá địa chỉ IP 15 phút | bắt buộc khi chạy công khai | `DEMO_ACCESS_CODE` |
 | Ngân sách Runware mỗi ngày (UTC), tính theo chi phí thật Runware trả về; lượt lỗi được hoàn lại, công cụ Sharp không tính tiền | $0.30 | `DEMO_DAILY_BUDGET_USD` |
 | Số lần chạy Runware mỗi người mỗi ngày (theo IP) | 15 | `DEMO_RUNS_PER_USER` |
-| Số lần gọi Gemini mỗi người mỗi ngày | 40 | `DEMO_DETECTS_PER_USER` |
+| Số lần gọi Gemini mỗi người mỗi ngày | 60 | `DEMO_DETECTS_PER_USER` |
 | Ảnh được thu nhỏ về cạnh dài tối đa | 1024px | `DEMO_MAX_SIDE` |
 | Tối đa 2 lần chạy Runware cùng lúc, body ≤ 15 MB | | |
 
 Server chỉ nhận ảnh dạng data URI PNG/JPEG/WebP, giải mã lại bằng Sharp rồi mới gửi đi, nên không thể lừa server đọc file trên máy. Server không lưu ảnh; chỉ lưu bộ đếm lượt dùng trong `web-demo/.data/usage.json`. CSP chỉ cho phép tài nguyên của chính trang và font Google.
 
 Bộ đếm nằm trong bộ nhớ và trong file đó. Trên Render bản miễn phí, file mất khi server khởi động lại, nên nếu server khởi động lại nhiều lần trong ngày thì tổng chi có thể vượt ngân sách. Để chắc chắn, chỉ nạp vào tài khoản Runware số tiền nhóm chấp nhận mất.
+
+## Copilot nhớ gì, ở đâu
+
+- Server giữ ngữ cảnh mỗi phiên trong bộ nhớ: 12 lượt chat, thao tác gần nhất, vật đang nói tới. Phiên hết hạn sau 30 phút không dùng, hoặc khi bấm **Quên ngữ cảnh**. Server khởi động lại thì quên, và Copilot báo điều đó.
+- Trình duyệt chỉ giữ mã phiên và nội dung chat trong `sessionStorage`, đóng tab là mất. Ảnh không được lưu.
+- Kế hoạch đã duyệt nằm ở server, chỉ chạy một lần và hết hạn sau 10 phút (`DEMO_PLAN_TTL_MS`), nên trình duyệt không thể thêm bước.
+- Câu rõ ràng xử lý bằng luật, không tốn lượt Gemini. Hết lượt hoặc Gemini lỗi thì Copilot vẫn chạy ở "Chế độ cơ bản".
 
 ## Chạy trên máy
 
@@ -58,4 +65,4 @@ npm run compile
 node --test test/webDemo.test.cjs
 ```
 
-Test khởi động server với key giả và bỏ qua `.env` (`DEMO_NO_DOTENV=1`), nên không bao giờ gọi Runware hay Gemini thật. Test kiểm tra CSP, chặn đọc file ngoài `public/`, bắt buộc mã truy cập, khoá IP khi đoán mã, kiểm tra vùng và ảnh trước khi gọi provider, các công cụ Sharp (nén, icon zip, enhance, batch), kế hoạch Copilot và câu từ chối.
+Test khởi động server với key giả và bỏ qua `.env` (`DEMO_NO_DOTENV=1`), nên không bao giờ gọi Runware hay Gemini thật. Test kiểm tra CSP, chặn đọc file ngoài `public/`, bắt buộc mã truy cập, khoá IP khi đoán mã, kiểm tra vùng và ảnh trước khi gọi provider, các công cụ Sharp (nén, icon zip, enhance, batch), hội thoại Copilot nhiều lượt (hỏi lại, `@vùng`, kế hoạch chỉ chạy một lần và chỉ trong phiên của mình) và câu từ chối.

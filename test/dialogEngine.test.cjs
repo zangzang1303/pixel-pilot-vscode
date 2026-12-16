@@ -155,3 +155,58 @@ test('multi-turn eval: every core conversation passes offline and safety is 100%
   assert.equal(report.core.accuracy, 1);
   assert.equal(report.safety.accuracy, 1);
 });
+
+test('Gemini moves to the next model on overload or timeout, but a cancel stops at once', async () => {
+  const { postGemini } = require('../out/services/ai/geminiConfig');
+  const seen = [];
+  const fetcher = async url => {
+    seen.push(/models\/([^:]+)/.exec(url)[1]);
+    if (seen.length === 1) return new Response('{"error":{"status":"UNAVAILABLE","message":"busy"}}', { status: 503 });
+    if (seen.length === 2) throw new Error('timeout');
+    return new Response('{"candidates":[]}', { status: 200 });
+  };
+  const { model } = await postGemini('k', {}, { label: 'x', fetcher });
+  assert.equal(model, seen[2]);
+  assert.equal(new Set(seen).size, 3);
+  const controller = new AbortController();
+  controller.abort();
+  let calls = 0;
+  await assert.rejects(postGemini('k', {}, { label: 'x', signal: controller.signal, fetcher: async () => { calls += 1; throw new Error('aborted'); } }));
+  assert.equal(calls, 1);
+});
+
+test('an unresolved pronoun keeps the unfinished request, even when Gemini is available', async () => {
+  const { newDialogState, respond, parseFunctionCall } = require('../out/services/copilot/dialog');
+  const gemini = { apiKey: 'k', fetcher: async () => { throw new Error('Gemini is not needed here'); } };
+  const first = await respond(newDialogState(), 'xoá nó đi', { hasImage: true, gemini });
+  assert.equal(first.result.type, 'clarify');
+  const second = await respond(first.state, 'cái đèn', { hasImage: true, gemini });
+  assert.deepEqual([second.result.type, second.result.request?.mode, second.result.request?.object], ['objectEdit', 'remove', 'cái đèn']);
+  const stopped = await respond(second.state, 'thôi', { hasImage: true, gemini });
+  assert.equal(stopped.result.type, 'chat', '"thôi" must never undo an image');
+  const asked = parseFunctionCall({ name: 'ask_clarification', args: { question: 'Gì?', options: [{ label: 'Tách nền', value: 'removeBackground' }, { label: 'Đèn', value: 'xoá cái đèn' }, { label: 'Vật', value: 'edit_object' }] } }, newDialogState());
+  assert.deepEqual(asked.options.map(option => option.value), ['Tách nền', 'xoá cái đèn', 'Vật']);
+});
+
+test('a fallback model without quota is skipped; the preferred model without quota stops', async () => {
+  const { postGemini } = require('../out/services/ai/geminiConfig');
+  const run = async statuses => {
+    let calls = 0;
+    try { await postGemini('k', {}, { label: 'x', fetcher: async () => new Response('{}', { status: statuses[calls++] }) }); return [calls, 'ok']; } catch (error) { return [calls, error.message]; }
+  };
+  assert.deepEqual(await run([503, 429, 200]), [3, 'ok']);
+  const [calls, message] = await run([429, 200]);
+  assert.equal(calls, 1);
+  assert.match(message, /429/);
+});
+
+test('"à nhầm, ý mình là …" repeats the request on the other object without Gemini', async () => {
+  const { newDialogState, respond } = require('../out/services/copilot/dialog');
+  const after = async (first, text) => (await respond((await respond(newDialogState(), first, { hasImage: true })).state, text, { hasImage: true })).result;
+  for (const [text, object] of [['à nhầm, ý mình là cái cốc', 'cái cốc'], ['ý mình là cái cốc', 'cái cốc'], ['nhầm, cái cốc', 'cái cốc'], ['sorry, I mean the cup', 'the cup']]) {
+    const result = await after('xoá cái đèn', text);
+    assert.deepEqual([result.type, result.request?.mode, result.request?.object], ['objectEdit', 'remove', object], text);
+  }
+  assert.match((await after('đổi cái ghế sang màu đỏ', 'nhầm, cái bàn')).request.instruction, /cái bàn/);
+  assert.notEqual((await after('xoá cái đèn', 'nhầm, tách nền')).request?.object, 'tách nền');
+});

@@ -19,8 +19,8 @@
     <button role="tab" data-tab="generate" aria-selected="false">Sinh ảnh</button>
     <button role="tab" data-tab="edit" aria-selected="true">Chỉnh sửa</button>
     <button role="tab" data-tab="dev" aria-selected="false">Dev Tools</button>
-    <button role="tab" data-tab="copilot" aria-selected="false">Copilot</button>
   </nav>
+  <button class="btn ghost" id="dockToggle" type="button" aria-controls="dock" aria-expanded="false">Copilot</button>
   <div class="quota" id="quota" hidden>
     <span class="pill" id="qBudget"></span>
     <span class="pill" id="qRuns"></span>
@@ -132,7 +132,7 @@
         <p class="muted small" id="regionsEmpty">Kéo chuột trên ảnh để khoanh vùng (tối đa 5), hoặc dùng ô Tìm.</p>
         <textarea id="instruction" rows="2" maxlength="500" placeholder="Yêu cầu chung, vd. ghế màu xanh navy, chất liệu nhung"></textarea>
         <div class="row">
-          <button class="btn grow" id="runFlux" disabled>Chạy FLUX.3 Klein</button>
+          <button class="btn grow" id="runFlux" disabled>Chạy FLUX.3</button>
           <button class="btn ghost" id="runInpaint" disabled title="Dùng FLUX.1 inpaint theo vùng (không di chuyển được)">Inpaint</button>
           <button class="btn ghost" id="clearRegions" disabled>Xoá vùng</button>
         </div>
@@ -259,20 +259,23 @@
       </details>
     </section>
 
-    <!-- Copilot -->
-    <section class="tabpanel" data-panel="copilot" hidden>
-      <div class="card chat">
-        <h2>Copilot</h2>
-        <div class="log" id="chatLog" aria-live="polite"></div>
-        <div class="chips" id="chatChips"></div>
-        <form id="chatForm" class="inline">
-          <input id="chatText" maxlength="400" placeholder="vd. tách nền rồi phóng to 2x" autocomplete="off">
-          <button class="btn" type="submit">Gửi</button>
-        </form>
-      </div>
-    </section>
-
     <p class="foot muted small">Ảnh được gửi tới Runware và Google Gemini để xử lý; server demo không lưu ảnh. Không tải ảnh riêng tư hoặc nhạy cảm.</p>
+  </aside>
+
+  <aside class="dock" id="dock" aria-label="Copilot">
+    <div class="dockhead">
+      <h2>Copilot</h2>
+      <button class="link" id="chatForget" type="button" hidden>Quên ngữ cảnh</button>
+      <button class="icon" id="dockClose" type="button" aria-label="Đóng Copilot">✕</button>
+    </div>
+    <div class="ctxbar" id="ctxBar" aria-label="Copilot đang biết"></div>
+    <div class="log" id="chatLog" role="log" aria-live="polite"></div>
+    <div class="chips" id="chatChips"></div>
+    <div class="mentions" id="mentions" hidden></div>
+    <form id="chatForm" class="inline">
+      <input id="chatText" maxlength="400" placeholder="Nhắn Copilot, gõ @ để chọn vùng" aria-label="Nhắn Copilot" autocomplete="off">
+      <button class="btn" type="submit" data-busy-lock>Gửi</button>
+    </form>
   </aside>
 </main>
 

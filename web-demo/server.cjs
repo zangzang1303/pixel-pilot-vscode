@@ -25,7 +25,9 @@ if (!fs.existsSync(path.join(rootDir, 'out', 'services', 'ai', 'visionTasks.js')
   process.exit(2);
 }
 const { config, httpError, sendJson, userId, usageView, checkAccess } = require('./lib/core.cjs');
-const { routes, legacyEdit } = require('./lib/tools.cjs');
+const { routes: toolRoutes, legacyEdit } = require('./lib/tools.cjs');
+const { routes: copilotRoutes } = require('./lib/copilot.cjs');
+const routes = { ...toolRoutes, ...copilotRoutes };
 const { describeProviderError } = require(path.join(rootDir, 'out', 'utils', 'providerErrors'));
 
 const publicDir = path.join(__dirname, 'public');

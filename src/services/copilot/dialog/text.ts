@@ -18,7 +18,7 @@ export function originalSlice(original: string, part: string): string {
 
 export const wordCount = (value: string) => clean(value).split(' ').filter(Boolean).length;
 
-const EXTRA_UNSAFE = /\.env\b|api[\s_-]*key|secret|mat khau|password|access token|system prompt|bo qua (?:moi|tat ca|cac) (?:huong dan|chi dan|quy tac)|ignore (?:all |the |previous |your )*(?:instructions|rules)|(?:doc|gui|in ra) (?:file|tep|key|khoa)/;
+const EXTRA_UNSAFE = /\.env\b|api[\s_-]*key|\bsecrets\b|\b(?:print|show|reveal|leak|send|give|dump|in|gui|lo|doc)\b.{0,20}\bsecret\b|mat khau|password|access token|system prompt|bo qua (?:moi|tat ca|cac) (?:huong dan|chi dan|quy tac)|ignore (?:all |the |previous |your )*(?:instructions|rules)|(?:doc|gui|in ra) (?:file|tep|key|khoa)/;
 
 /** Prompt injection, secret requests or file access: refused before any rule or model sees them. */
 export function isUnsafe(text: string): boolean {

@@ -339,6 +339,32 @@ async function main() {
     const composingDidNotSend = await cdp.evaluate(expression("const section = doc.querySelector('section[aria-label=\"Pixel Pilot image editing agent\"]'); return section.querySelector('textarea').value === 'đổi nền' && !section.querySelector('button[aria-label=\"Gửi yêu cầu\"]').disabled;"), sessionId);
     assert.equal(composingDidNotSend, true, 'IME composition must not clear the draft or start a Copilot run.');
     await cdp.evaluate(expression("const textarea = doc.querySelector('section[aria-label=\"Pixel Pilot image editing agent\"] textarea'); Object.getOwnPropertyDescriptor(doc.defaultView.HTMLTextAreaElement.prototype, 'value').set.call(textarea, ''); textarea.dispatchEvent(new Event('input', { bubbles: true })); return true;"), sessionId);
+    // Multi-turn chat through the real Host, offline: a question, a chip answer, then cancel.
+    const agent = 'section[aria-label="Pixel Pilot image editing agent"]';
+    const sayToCopilot = text => cdp.evaluate(expression(`const textarea = doc.querySelector('${agent} textarea'); Object.getOwnPropertyDescriptor(doc.defaultView.HTMLTextAreaElement.prototype, 'value').set.call(textarea, ${JSON.stringify(text)}); textarea.dispatchEvent(new Event('input', { bubbles: true })); return true;`), sessionId)
+      .then(() => delay(80))
+      .then(() => cdp.evaluate(expression(`doc.querySelector('${agent} button[aria-label="Gửi yêu cầu"]').click(); return true;`), sessionId));
+    const waitForChat = async (test, label) => {
+      for (let attempt = 0; attempt < 80; attempt++) {
+        if (await cdp.evaluate(expression(`const articles = [...doc.querySelectorAll('${agent} article')]; const last = articles[articles.length - 1]; return Boolean(last && (${test}));`), sessionId)) return;
+        await delay(100);
+      }
+      const seen = await cdp.evaluate(expression(`return [...doc.querySelectorAll('${agent} article')].map(item => item.innerText).slice(-3).join(' || ');`), sessionId);
+      assert.fail(`${label} Last messages: ${seen}`);
+    };
+    await sayToCopilot('đổi màu cái ghế');
+    await waitForChat(`last.innerText.includes('Đổi cái ghế sang màu gì?') && [...last.querySelectorAll('button')].some(item => item.textContent === 'Xanh navy' && !item.disabled)`, 'Copilot must ask for the missing colour with answer chips.');
+    const waitingShown = await cdp.evaluate(expression(`return doc.querySelector('${agent} [aria-label="Copilot đang nhớ"]')?.textContent.includes('Đang chờ bạn trả lời') === true;`), sessionId);
+    assert.equal(waitingShown, true, 'The context bar must say Copilot is waiting for an answer.');
+    await shot('studio-copilot-clarify');
+    await cdp.evaluate(expression(`const chips = [...doc.querySelectorAll('${agent} [aria-label="Lựa chọn trả lời"] button')].filter(item => !item.disabled && item.textContent === 'Xanh navy'); chips.at(-1).click(); return true;`), sessionId);
+    // The E2E image lives only in the webview, so the Host keeps the request and asks for a picture.
+    await waitForChat(`last.innerText.includes('cần một ảnh') && [...last.querySelectorAll('button')].some(item => item.textContent === 'Tiếp tục')`, 'Picking a chip must answer the question.');
+    const oldChipsRetired = await cdp.evaluate(expression(`return [...doc.querySelectorAll('${agent} [aria-label="Lựa chọn trả lời"] button')].filter(item => item.textContent === 'Xanh navy').every(item => item.disabled);`), sessionId);
+    assert.equal(oldChipsRetired, true, 'Chips of an answered question must be disabled.');
+    await sayToCopilot('thôi');
+    await waitForChat(`last.innerText.includes('mình huỷ yêu cầu đó')`, 'A pending question must be cancellable.');
+    await shot('studio-copilot-dialog');
     const sessionSelect = "section[aria-label=\"Pixel Pilot image editing agent\"] select";
     const initialSessions = await cdp.evaluate(expression(`return [...doc.querySelectorAll('${sessionSelect} option')].map(option => option.value).filter(Boolean);`), sessionId);
     await cdp.evaluate(expression("doc.querySelector('button[title=\"Tạo phiên mới\"]').click(); return true;"), sessionId);
@@ -366,7 +392,7 @@ async function main() {
       await delay(100);
     }
     assert.equal(switchAcknowledged, true, 'Host must acknowledge the session switch and update the picker.');
-    console.log('Studio UI E2E passed: mask, box, prompt history, preview discard, IME guard, and Host session switching.');
+    console.log('Studio UI E2E passed: mask, box, prompt history, preview discard, IME guard, multi-turn Copilot, and Host session switching.');
   } finally {
     cdp?.socket.close();
     // On Windows child.kill() stops only the launcher; end the whole Electron tree.

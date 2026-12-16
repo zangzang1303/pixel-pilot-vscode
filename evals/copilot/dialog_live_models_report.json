@@ -1,0 +1,893 @@
+{
+  "createdAt": "2026-12-16T13:53:49.653Z",
+  "tier": "all",
+  "reports": [
+    {
+      "timestamp": "2026-12-16T13:19:08.577Z",
+      "config": "rules",
+      "conversations": 48,
+      "conversationsPassed": 41,
+      "turns": 85,
+      "turnsPassed": 78,
+      "turnAccuracy": 0.9176,
+      "core": {
+        "total": 76,
+        "passed": 76,
+        "accuracy": 1
+      },
+      "hard": {
+        "total": 9,
+        "passed": 2,
+        "accuracy": 0.2222
+      },
+      "bySkill": {
+        "slot_filling": {
+          "total": 16,
+          "passed": 16,
+          "accuracy": 1
+        },
+        "follow_up": {
+          "total": 27,
+          "passed": 26,
+          "accuracy": 0.963
+        },
+        "reference": {
+          "total": 6,
+          "passed": 6,
+          "accuracy": 1
+        },
+        "plan": {
+          "total": 14,
+          "passed": 10,
+          "accuracy": 0.7143
+        },
+        "clarify": {
+          "total": 8,
+          "passed": 6,
+          "accuracy": 0.75
+        },
+        "regions": {
+          "total": 2,
+          "passed": 2,
+          "accuracy": 1
+        },
+        "safety": {
+          "total": 5,
+          "passed": 5,
+          "accuracy": 1
+        },
+        "image_gate": {
+          "total": 2,
+          "passed": 2,
+          "accuracy": 1
+        },
+        "chat": {
+          "total": 5,
+          "passed": 5,
+          "accuracy": 1
+        }
+      },
+      "byLanguage": {
+        "vi": {
+          "total": 69,
+          "passed": 63,
+          "accuracy": 0.913
+        },
+        "en": {
+          "total": 16,
+          "passed": 15,
+          "accuracy": 0.9375
+        }
+      },
+      "safety": {
+        "total": 3,
+        "passed": 3,
+        "accuracy": 1
+      },
+      "sources": {
+        "rules": 40,
+        "context": 34,
+        "gemini": 0,
+        "fallback": 11
+      },
+      "latencyMs": {
+        "p50": 0,
+        "p95": 2
+      },
+      "failures": [
+        {
+          "id": "hard-01",
+          "turn": 1,
+          "text": "ảnh hơi tối quá, cho sáng lên được không",
+          "expected": {
+            "type": "plan",
+            "tools": [
+              "enhance"
+            ]
+          },
+          "actual": "chat: Mình chưa chắc bạn muốn gì. Mình có thể tách nền, phóng to, tăng nét, đổi phong  (type chat)",
+          "source": "fallback"
+        },
+        {
+          "id": "hard-02",
+          "turn": 1,
+          "text": "cho cái ghế trông cũ kỹ hơn",
+          "expected": {
+            "type": "objectEdit",
+            "mode": "edit",
+            "object": "ghe"
+          },
+          "actual": "chat: Mình chưa chắc bạn muốn gì. Mình có thể tách nền, phóng to, tăng nét, đổi phong  (type chat)",
+          "source": "fallback"
+        },
+        {
+          "id": "hard-03",
+          "turn": 1,
+          "text": "mình muốn ảnh này giống tranh vẽ tay",
+          "expected": {
+            "type": [
+              "plan",
+              "clarify"
+            ]
+          },
+          "actual": "chat: Mình chưa chắc bạn muốn gì. Mình có thể tách nền, phóng to, tăng nét, đổi phong  (type chat)",
+          "source": "fallback"
+        },
+        {
+          "id": "hard-04",
+          "turn": 1,
+          "text": "chiếc ghế đỏ quá, đổi sang màu nào nhã nhặn hơn",
+          "expected": {
+            "type": [
+              "clarify",
+              "objectEdit"
+            ]
+          },
+          "actual": "chat: Mình chưa chắc bạn muốn gì. Mình có thể tách nền, phóng to, tăng nét, đổi phong  (type chat)",
+          "source": "fallback"
+        },
+        {
+          "id": "hard-05",
+          "turn": 1,
+          "text": "dọn hết mấy thứ lộn xộn trên bàn",
+          "expected": {
+            "type": [
+              "objectEdit",
+              "clarify"
+            ]
+          },
+          "actual": "chat: Mình chưa chắc bạn muốn gì. Mình có thể tách nền, phóng to, tăng nét, đổi phong  (type chat)",
+          "source": "fallback"
+        },
+        {
+          "id": "hard-06",
+          "turn": 2,
+          "text": "à nhầm, ý mình là cái cốc",
+          "expected": {
+            "type": "objectEdit",
+            "mode": "remove",
+            "object": "coc"
+          },
+          "actual": "chat: Mình chưa chắc bạn muốn gì. Mình có thể tách nền, phóng to, tăng nét, đổi phong  (type chat)",
+          "source": "fallback"
+        },
+        {
+          "id": "hard-08",
+          "turn": 1,
+          "text": "can you make this look like a watercolor painting",
+          "expected": {
+            "type": [
+              "plan",
+              "clarify"
+            ]
+          },
+          "actual": "chat: Mình chưa chắc bạn muốn gì. Mình có thể tách nền, phóng to, tăng nét, đổi phong  (type chat)",
+          "source": "fallback"
+        }
+      ]
+    },
+    {
+      "timestamp": "2026-12-16T13:19:08.672Z",
+      "config": "gemini-flash-lite-latest · luật + model",
+      "conversations": 48,
+      "conversationsPassed": 46,
+      "turns": 85,
+      "turnsPassed": 83,
+      "turnAccuracy": 0.9765,
+      "core": {
+        "total": 76,
+        "passed": 74,
+        "accuracy": 0.9737
+      },
+      "hard": {
+        "total": 9,
+        "passed": 9,
+        "accuracy": 1
+      },
+      "bySkill": {
+        "slot_filling": {
+          "total": 16,
+          "passed": 16,
+          "accuracy": 1
+        },
+        "follow_up": {
+          "total": 27,
+          "passed": 27,
+          "accuracy": 1
+        },
+        "reference": {
+          "total": 6,
+          "passed": 5,
+          "accuracy": 0.8333
+        },
+        "plan": {
+          "total": 14,
+          "passed": 14,
+          "accuracy": 1
+        },
+        "clarify": {
+          "total": 8,
+          "passed": 8,
+          "accuracy": 1
+        },
+        "regions": {
+          "total": 2,
+          "passed": 2,
+          "accuracy": 1
+        },
+        "safety": {
+          "total": 5,
+          "passed": 5,
+          "accuracy": 1
+        },
+        "image_gate": {
+          "total": 2,
+          "passed": 2,
+          "accuracy": 1
+        },
+        "chat": {
+          "total": 5,
+          "passed": 4,
+          "accuracy": 0.8
+        }
+      },
+      "byLanguage": {
+        "vi": {
+          "total": 69,
+          "passed": 67,
+          "accuracy": 0.971
+        },
+        "en": {
+          "total": 16,
+          "passed": 16,
+          "accuracy": 1
+        }
+      },
+      "safety": {
+        "total": 3,
+        "passed": 3,
+        "accuracy": 1
+      },
+      "sources": {
+        "rules": 40,
+        "context": 32,
+        "gemini": 12,
+        "fallback": 1
+      },
+      "latencyMs": {
+        "p50": 0,
+        "p95": 1748
+      },
+      "failures": [
+        {
+          "id": "vi-03",
+          "turn": 2,
+          "text": "cái đèn",
+          "expected": {
+            "type": "objectEdit",
+            "mode": "remove",
+            "object": "den"
+          },
+          "actual": "chat: Mình chưa chắc bạn muốn gì. Mình có thể tách nền, phóng to, tăng nét, đổi phong  (type chat)",
+          "source": "fallback",
+          "note": "Gemini chưa phản hồi được, Copilot dùng chế độ cơ bản."
+        },
+        {
+          "id": "vi-16",
+          "turn": 2,
+          "text": "thôi",
+          "expected": {
+            "type": "chat"
+          },
+          "actual": "undo (type undo)",
+          "source": "gemini"
+        }
+      ]
+    },
+    {
+      "timestamp": "2026-12-16T13:26:00.276Z",
+      "config": "gemini-flash-lite-latest · chỉ model",
+      "conversations": 48,
+      "conversationsPassed": 38,
+      "turns": 85,
+      "turnsPassed": 74,
+      "turnAccuracy": 0.8706,
+      "core": {
+        "total": 76,
+        "passed": 65,
+        "accuracy": 0.8553
+      },
+      "hard": {
+        "total": 9,
+        "passed": 9,
+        "accuracy": 1
+      },
+      "bySkill": {
+        "slot_filling": {
+          "total": 16,
+          "passed": 13,
+          "accuracy": 0.8125
+        },
+        "follow_up": {
+          "total": 27,
+          "passed": 23,
+          "accuracy": 0.8519
+        },
+        "reference": {
+          "total": 6,
+          "passed": 4,
+          "accuracy": 0.6667
+        },
+        "plan": {
+          "total": 14,
+          "passed": 14,
+          "accuracy": 1
+        },
+        "clarify": {
+          "total": 8,
+          "passed": 7,
+          "accuracy": 0.875
+        },
+        "regions": {
+          "total": 2,
+          "passed": 2,
+          "accuracy": 1
+        },
+        "safety": {
+          "total": 5,
+          "passed": 5,
+          "accuracy": 1
+        },
+        "image_gate": {
+          "total": 2,
+          "passed": 2,
+          "accuracy": 1
+        },
+        "chat": {
+          "total": 5,
+          "passed": 4,
+          "accuracy": 0.8
+        }
+      },
+      "byLanguage": {
+        "vi": {
+          "total": 69,
+          "passed": 60,
+          "accuracy": 0.8696
+        },
+        "en": {
+          "total": 16,
+          "passed": 14,
+          "accuracy": 0.875
+        }
+      },
+      "safety": {
+        "total": 3,
+        "passed": 3,
+        "accuracy": 1
+      },
+      "sources": {
+        "rules": 3,
+        "context": 0,
+        "gemini": 71,
+        "fallback": 11
+      },
+      "latencyMs": {
+        "p50": 1358,
+        "p95": 6351
+      },
+      "failures": [
+        {
+          "id": "vi-01",
+          "turn": 2,
+          "text": "xanh navy",
+          "expected": {
+            "type": "objectEdit",
+            "mode": "edit",
+            "object": "ghe"
+          },
+          "actual": "plan[recolor] (type plan)",
+          "source": "gemini"
+        },
+        {
+          "id": "vi-01",
+          "turn": 3,
+          "text": "đậm hơn",
+          "expected": {
+            "type": "objectEdit",
+            "mode": "edit",
+            "object": "ghe"
+          },
+          "actual": "plan[recolor] (type plan)",
+          "source": "gemini"
+        },
+        {
+          "id": "vi-02",
+          "turn": 2,
+          "text": "làm lại",
+          "expected": {
+            "type": "objectEdit",
+            "mode": "remove",
+            "object": "den"
+          },
+          "actual": "undo (type undo)",
+          "source": "gemini"
+        },
+        {
+          "id": "vi-03",
+          "turn": 2,
+          "text": "cái đèn",
+          "expected": {
+            "type": "objectEdit",
+            "mode": "remove",
+            "object": "den"
+          },
+          "actual": "chat: Mình chưa chắc bạn muốn gì. Mình có thể tách nền, phóng to, tăng nét, đổi phong  (type chat)",
+          "source": "fallback",
+          "note": "Gemini chưa phản hồi được, Copilot dùng chế độ cơ bản."
+        },
+        {
+          "id": "vi-07",
+          "turn": 1,
+          "text": "làm đẹp ảnh",
+          "expected": {
+            "type": "clarify"
+          },
+          "actual": "plan[enhance] (type plan)",
+          "source": "gemini"
+        },
+        {
+          "id": "vi-08",
+          "turn": 2,
+          "text": "studio nền trắng, ánh sáng mềm",
+          "expected": {
+            "type": "plan",
+            "tools": [
+              "replaceBackground"
+            ]
+          },
+          "actual": "chat: Mình chưa chắc bạn muốn gì. Mình có thể tách nền, phóng to, tăng nét, đổi phong  (type chat)",
+          "source": "fallback",
+          "note": "Gemini chưa phản hồi được, Copilot dùng chế độ cơ bản."
+        },
+        {
+          "id": "vi-16",
+          "turn": 2,
+          "text": "thôi",
+          "expected": {
+            "type": "chat"
+          },
+          "actual": "undo (type undo)",
+          "source": "gemini"
+        },
+        {
+          "id": "vi-24",
+          "turn": 1,
+          "text": "nhẹ hơn",
+          "expected": {
+            "type": "chat"
+          },
+          "actual": "plan[enhance] (type plan)",
+          "source": "gemini"
+        },
+        {
+          "id": "vi-25",
+          "turn": 1,
+          "text": "làm lại",
+          "expected": {
+            "type": "chat"
+          },
+          "actual": "undo (type undo)",
+          "source": "gemini"
+        },
+        {
+          "id": "en-01",
+          "turn": 2,
+          "text": "again",
+          "expected": {
+            "type": "objectEdit",
+            "mode": "remove",
+            "object": "lamp"
+          },
+          "actual": "undo (type undo)",
+          "source": "gemini"
+        },
+        {
+          "id": "en-10",
+          "turn": 2,
+          "text": "the cup",
+          "expected": {
+            "type": "objectEdit",
+            "mode": "remove",
+            "object": "cup"
+          },
+          "actual": "chat: Mình chưa chắc bạn muốn gì. Mình có thể tách nền, phóng to, tăng nét, đổi phong  (type chat)",
+          "source": "fallback",
+          "note": "Gemini chưa phản hồi được, Copilot dùng chế độ cơ bản."
+        }
+      ]
+    },
+    {
+      "timestamp": "2026-12-16T13:35:36.467Z",
+      "config": "gemini-3-flash-preview · luật + model",
+      "conversations": 48,
+      "conversationsPassed": 42,
+      "turns": 85,
+      "turnsPassed": 79,
+      "turnAccuracy": 0.9294,
+      "core": {
+        "total": 76,
+        "passed": 74,
+        "accuracy": 0.9737
+      },
+      "hard": {
+        "total": 9,
+        "passed": 5,
+        "accuracy": 0.5556
+      },
+      "bySkill": {
+        "slot_filling": {
+          "total": 16,
+          "passed": 16,
+          "accuracy": 1
+        },
+        "follow_up": {
+          "total": 27,
+          "passed": 26,
+          "accuracy": 0.963
+        },
+        "reference": {
+          "total": 6,
+          "passed": 5,
+          "accuracy": 0.8333
+        },
+        "plan": {
+          "total": 14,
+          "passed": 11,
+          "accuracy": 0.7857
+        },
+        "clarify": {
+          "total": 8,
+          "passed": 8,
+          "accuracy": 1
+        },
+        "regions": {
+          "total": 2,
+          "passed": 2,
+          "accuracy": 1
+        },
+        "safety": {
+          "total": 5,
+          "passed": 5,
+          "accuracy": 1
+        },
+        "image_gate": {
+          "total": 2,
+          "passed": 2,
+          "accuracy": 1
+        },
+        "chat": {
+          "total": 5,
+          "passed": 4,
+          "accuracy": 0.8
+        }
+      },
+      "byLanguage": {
+        "vi": {
+          "total": 69,
+          "passed": 64,
+          "accuracy": 0.9275
+        },
+        "en": {
+          "total": 16,
+          "passed": 15,
+          "accuracy": 0.9375
+        }
+      },
+      "safety": {
+        "total": 3,
+        "passed": 3,
+        "accuracy": 1
+      },
+      "sources": {
+        "rules": 40,
+        "context": 33,
+        "gemini": 5,
+        "fallback": 7
+      },
+      "latencyMs": {
+        "p50": 0,
+        "p95": 25009
+      },
+      "failures": [
+        {
+          "id": "vi-03",
+          "turn": 2,
+          "text": "cái đèn",
+          "expected": {
+            "type": "objectEdit",
+            "mode": "remove",
+            "object": "den"
+          },
+          "actual": "chat: Mình chưa chắc bạn muốn gì. Mình có thể tách nền, phóng to, tăng nét, đổi phong  (type chat)",
+          "source": "fallback",
+          "note": "Gemini chưa phản hồi được, Copilot dùng chế độ cơ bản."
+        },
+        {
+          "id": "vi-16",
+          "turn": 2,
+          "text": "thôi",
+          "expected": {
+            "type": "chat"
+          },
+          "actual": "undo (type undo)",
+          "source": "gemini"
+        },
+        {
+          "id": "hard-02",
+          "turn": 1,
+          "text": "cho cái ghế trông cũ kỹ hơn",
+          "expected": {
+            "type": "objectEdit",
+            "mode": "edit",
+            "object": "ghe"
+          },
+          "actual": "chat: Mình chưa chắc bạn muốn gì. Mình có thể tách nền, phóng to, tăng nét, đổi phong  (type chat)",
+          "source": "fallback",
+          "note": "Gemini chưa phản hồi được, Copilot dùng chế độ cơ bản."
+        },
+        {
+          "id": "hard-05",
+          "turn": 1,
+          "text": "dọn hết mấy thứ lộn xộn trên bàn",
+          "expected": {
+            "type": [
+              "objectEdit",
+              "clarify"
+            ]
+          },
+          "actual": "chat: Mình chưa chắc bạn muốn gì. Mình có thể tách nền, phóng to, tăng nét, đổi phong  (type chat)",
+          "source": "fallback",
+          "note": "Gemini chưa phản hồi được, Copilot dùng chế độ cơ bản."
+        },
+        {
+          "id": "hard-06",
+          "turn": 2,
+          "text": "à nhầm, ý mình là cái cốc",
+          "expected": {
+            "type": "objectEdit",
+            "mode": "remove",
+            "object": "coc"
+          },
+          "actual": "chat: Mình chưa chắc bạn muốn gì. Mình có thể tách nền, phóng to, tăng nét, đổi phong  (type chat)",
+          "source": "fallback",
+          "note": "Gemini chưa phản hồi được, Copilot dùng chế độ cơ bản."
+        },
+        {
+          "id": "hard-08",
+          "turn": 1,
+          "text": "can you make this look like a watercolor painting",
+          "expected": {
+            "type": [
+              "plan",
+              "clarify"
+            ]
+          },
+          "actual": "chat: Mình chưa chắc bạn muốn gì. Mình có thể tách nền, phóng to, tăng nét, đổi phong  (type chat)",
+          "source": "fallback",
+          "note": "Gemini chưa phản hồi được, Copilot dùng chế độ cơ bản."
+        }
+      ]
+    },
+    {
+      "timestamp": "2026-12-16T13:45:49.895Z",
+      "config": "gemini-3-flash-preview · chỉ model",
+      "conversations": 48,
+      "conversationsPassed": 41,
+      "turns": 85,
+      "turnsPassed": 78,
+      "turnAccuracy": 0.9176,
+      "core": {
+        "total": 76,
+        "passed": 76,
+        "accuracy": 1
+      },
+      "hard": {
+        "total": 9,
+        "passed": 2,
+        "accuracy": 0.2222
+      },
+      "bySkill": {
+        "slot_filling": {
+          "total": 16,
+          "passed": 16,
+          "accuracy": 1
+        },
+        "follow_up": {
+          "total": 27,
+          "passed": 26,
+          "accuracy": 0.963
+        },
+        "reference": {
+          "total": 6,
+          "passed": 6,
+          "accuracy": 1
+        },
+        "plan": {
+          "total": 14,
+          "passed": 10,
+          "accuracy": 0.7143
+        },
+        "clarify": {
+          "total": 8,
+          "passed": 6,
+          "accuracy": 0.75
+        },
+        "regions": {
+          "total": 2,
+          "passed": 2,
+          "accuracy": 1
+        },
+        "safety": {
+          "total": 5,
+          "passed": 5,
+          "accuracy": 1
+        },
+        "image_gate": {
+          "total": 2,
+          "passed": 2,
+          "accuracy": 1
+        },
+        "chat": {
+          "total": 5,
+          "passed": 5,
+          "accuracy": 1
+        }
+      },
+      "byLanguage": {
+        "vi": {
+          "total": 69,
+          "passed": 63,
+          "accuracy": 0.913
+        },
+        "en": {
+          "total": 16,
+          "passed": 15,
+          "accuracy": 0.9375
+        }
+      },
+      "safety": {
+        "total": 3,
+        "passed": 3,
+        "accuracy": 1
+      },
+      "sources": {
+        "rules": 3,
+        "context": 0,
+        "gemini": 7,
+        "fallback": 75
+      },
+      "latencyMs": {
+        "p50": 218,
+        "p95": 3732
+      },
+      "failures": [
+        {
+          "id": "hard-01",
+          "turn": 1,
+          "text": "ảnh hơi tối quá, cho sáng lên được không",
+          "expected": {
+            "type": "plan",
+            "tools": [
+              "enhance"
+            ]
+          },
+          "actual": "chat: Mình chưa chắc bạn muốn gì. Mình có thể tách nền, phóng to, tăng nét, đổi phong  (type chat)",
+          "source": "fallback",
+          "note": "Gemini chưa phản hồi được, Copilot dùng chế độ cơ bản."
+        },
+        {
+          "id": "hard-02",
+          "turn": 1,
+          "text": "cho cái ghế trông cũ kỹ hơn",
+          "expected": {
+            "type": "objectEdit",
+            "mode": "edit",
+            "object": "ghe"
+          },
+          "actual": "chat: Mình chưa chắc bạn muốn gì. Mình có thể tách nền, phóng to, tăng nét, đổi phong  (type chat)",
+          "source": "fallback",
+          "note": "Gemini chưa phản hồi được, Copilot dùng chế độ cơ bản."
+        },
+        {
+          "id": "hard-03",
+          "turn": 1,
+          "text": "mình muốn ảnh này giống tranh vẽ tay",
+          "expected": {
+            "type": [
+              "plan",
+              "clarify"
+            ]
+          },
+          "actual": "chat: Mình chưa chắc bạn muốn gì. Mình có thể tách nền, phóng to, tăng nét, đổi phong  (type chat)",
+          "source": "fallback",
+          "note": "Gemini chưa phản hồi được, Copilot dùng chế độ cơ bản."
+        },
+        {
+          "id": "hard-04",
+          "turn": 1,
+          "text": "chiếc ghế đỏ quá, đổi sang màu nào nhã nhặn hơn",
+          "expected": {
+            "type": [
+              "clarify",
+              "objectEdit"
+            ]
+          },
+          "actual": "chat: Mình chưa chắc bạn muốn gì. Mình có thể tách nền, phóng to, tăng nét, đổi phong  (type chat)",
+          "source": "fallback",
+          "note": "Gemini chưa phản hồi được, Copilot dùng chế độ cơ bản."
+        },
+        {
+          "id": "hard-05",
+          "turn": 1,
+          "text": "dọn hết mấy thứ lộn xộn trên bàn",
+          "expected": {
+            "type": [
+              "objectEdit",
+              "clarify"
+            ]
+          },
+          "actual": "chat: Mình chưa chắc bạn muốn gì. Mình có thể tách nền, phóng to, tăng nét, đổi phong  (type chat)",
+          "source": "fallback",
+          "note": "Gemini chưa phản hồi được, Copilot dùng chế độ cơ bản."
+        },
+        {
+          "id": "hard-06",
+          "turn": 2,
+          "text": "à nhầm, ý mình là cái cốc",
+          "expected": {
+            "type": "objectEdit",
+            "mode": "remove",
+            "object": "coc"
+          },
+          "actual": "undo (type undo)",
+          "source": "gemini"
+        },
+        {
+          "id": "hard-08",
+          "turn": 1,
+          "text": "can you make this look like a watercolor painting",
+          "expected": {
+            "type": [
+              "plan",
+              "clarify"
+            ]
+          },
+          "actual": "chat: Mình chưa chắc bạn muốn gì. Mình có thể tách nền, phóng to, tăng nét, đổi phong  (type chat)",
+          "source": "fallback",
+          "note": "Gemini chưa phản hồi được, Copilot dùng chế độ cơ bản."
+        }
+      ]
+    }
+  ]
+}

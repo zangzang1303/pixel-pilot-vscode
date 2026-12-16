@@ -68,6 +68,11 @@ export interface ChatMessage {
   resumePlanId?: string;             // Assistant message offering resume
 
   suggestions?: Array<{ label: string; reason: string; intent: ParsedIntent }>;
+  /** Quick answers to a Copilot question; picking one sends its value. */
+  options?: Array<{ label: string; value: string }>;
+  /** Who understood the request, shown honestly in the chat. */
+  source?: 'rules' | 'context' | 'gemini' | 'fallback';
+  note?: string;
 }
 
 export interface ImageSession {
@@ -101,6 +106,7 @@ export interface ParsedIntent {
   style?: string;
   bgPreset?: string;
   enhanceType?: 'clarity' | 'hdr' | 'face_restore' | 'vintage';
+  strength?: 'light' | 'normal' | 'strong';
   colorTarget?: 'hair' | 'clothes' | 'background' | 'general';
   targetColor?: 'red' | 'blue' | 'cyan' | 'green' | 'purple' | 'pink' | 'yellow' | 'orange' | 'black' | 'white' | 'brown' | 'gray';
 }

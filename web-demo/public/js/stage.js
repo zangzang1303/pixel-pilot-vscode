@@ -1,5 +1,5 @@
 // Region drawing on the stage ([top, left, bottom, right] on a 0–1000 grid) and the FLUX.3 / Inpaint runs.
-import { $, state, api, toast, guarded, showPreview, on, money, seconds } from './core.js';
+import { $, state, api, toast, guarded, showPreview, on, emit, money, seconds } from './core.js';
 
 const COLORS = ['#a78bfa', '#22d3ee', '#fbbf24', '#f472b6', '#4ade80'];
 export const MODES = { edit: 'Sửa', move: 'Di chuyển', remove: 'Xoá' };
@@ -52,9 +52,9 @@ function renderBoxes() {
   };
   for (const region of regions.list) {
     const cls = [region.mode === 'remove' ? 'remove' : '', region.id === regions.selected ? 'selected' : ''].join(' ');
-    add(region.sourceBox, cls, region.color, `${region.id} · ${MODES[region.mode].toLowerCase()}${region.mode === 'move' ? ' (gốc)' : ''}`);
+    add(region.sourceBox, cls, region.color, `Vùng ${region.id.slice(1)} · ${MODES[region.mode].toLowerCase()}${region.mode === 'move' ? ' (gốc)' : ''}`);
     if (region.mode === 'move' && region.targetBox) {
-      add(region.targetBox, 'target', region.color, `${region.id} · đích`);
+      add(region.targetBox, 'target', region.color, `Vùng ${region.id.slice(1)} · đích`);
       const s = region.sourceBox;
       const t = region.targetBox;
       arrows += `<line x1="${(s[1] + s[3]) / 2}" y1="${(s[0] + s[2]) / 2}" x2="${(t[1] + t[3]) / 2}" y2="${(t[0] + t[2]) / 2}" stroke="${region.color}" stroke-width="4" stroke-dasharray="14 10" vector-effect="non-scaling-stroke"/>`;
@@ -73,7 +73,7 @@ function renderList() {
     li.style.setProperty('--c', region.color);
     li.innerHTML = `<span class="sw"></span>
       <select aria-label="Chế độ của ${region.id}">${Object.entries(MODES).map(([value, label]) => `<option value="${value}">${label}</option>`).join('')}</select>
-      <input data-desc="${region.id}" maxlength="120" placeholder="${region.id}: đối tượng, vd. chiếc ghế">
+      <input data-desc="${region.id}" maxlength="120" placeholder="Vùng ${region.id.slice(1)}: đối tượng, vd. chiếc ghế">
       <span class="acts">
         <button type="button" class="icon move-target" title="Kéo vị trí mới trên ảnh" aria-label="Đặt vị trí mới cho ${region.id}" hidden>➜</button>
         <button type="button" class="icon del" title="Bỏ vùng này" aria-label="Bỏ ${region.id}">✕</button>
@@ -91,7 +91,7 @@ function renderList() {
       if (region.mode !== 'move' && regions.placingTarget === region.id) regions.placingTarget = null;
       render();
     });
-    input.addEventListener('input', () => { region.description = input.value; updateRunState(); });
+    input.addEventListener('input', () => { region.description = input.value; updateRunState(); emit('regions'); });
     input.addEventListener('focus', () => { regions.selected = region.id; renderBoxes(); });
     moveButton.addEventListener('click', () => { regions.placingTarget = regions.placingTarget === region.id ? null : region.id; render(); });
     li.querySelector('.del').addEventListener('click', () => {
@@ -111,16 +111,18 @@ function renderList() {
   $('clearRegions').disabled = regions.list.length === 0;
 }
 
-export function problems(engine = 'flux') {
+/** ids: check only these regions (a Copilot proposal) instead of everything drawn. */
+export function problems(engine = 'flux', ids = null) {
   if (!state.image) return 'Mở ảnh trước.';
-  if (!regions.list.length) return 'Khoanh ít nhất một vùng.';
-  const unnamed = regions.list.find(region => !region.description.trim());
-  if (unnamed) return `Vùng ${unnamed.id} cần mô tả đối tượng.`;
+  const list = ids ? regions.list.filter(region => ids.includes(region.id)) : regions.list;
+  if (!list.length) return 'Khoanh ít nhất một vùng.';
+  const unnamed = list.find(region => !region.description.trim());
+  if (unnamed) return `Vùng ${unnamed.id.slice(1)} cần mô tả đối tượng.`;
   if (engine === 'flux') {
-    const noTarget = regions.list.find(region => region.mode === 'move' && !region.targetBox);
-    if (noTarget) return `Vùng ${noTarget.id} cần vị trí mới.`;
-  } else if (regions.list.some(region => region.mode === 'move')) return 'Inpaint không di chuyển được đối tượng.';
-  if (regions.list.some(region => region.mode === 'edit') && !$('instruction').value.trim()) return 'Vùng Sửa cần yêu cầu chung (muốn đổi thành gì).';
+    const noTarget = list.find(region => region.mode === 'move' && !region.targetBox);
+    if (noTarget) return `Vùng ${noTarget.id.slice(1)} cần vị trí mới.`;
+  } else if (list.some(region => region.mode === 'move')) return 'Inpaint không di chuyển được đối tượng.';
+  if (list.some(region => region.mode === 'edit') && !$('instruction').value.trim()) return 'Vùng Sửa cần yêu cầu chung (muốn đổi thành gì).';
   if (state.usage && state.usage.runsLeft <= 0) return 'Bạn đã hết lượt Runware hôm nay.';
   return '';
 }
@@ -134,28 +136,30 @@ export function render() {
   renderBoxes();
   renderList();
   updateRunState();
+  emit('regions');
   const tab = document.body.dataset.tab;
   $('hint').textContent = !state.image ? ''
-    : regions.placingTarget ? `Kéo chuột trên ảnh để đặt vị trí mới cho ${regions.placingTarget}.`
+    : regions.placingTarget ? `Kéo chuột trên ảnh để đặt vị trí mới cho vùng ${regions.placingTarget.slice(1)}.`
       : tab === 'edit' ? 'Kéo chuột trên ảnh để khoanh vùng. Mỗi lần chạy tối đa 5 vùng, trộn Sửa / Di chuyển / Xoá.'
         : '';
 }
 
-const payload = () => regions.list.map(({ id, description, mode, sourceBox, targetBox }) =>
+const payload = ids => regions.list.filter(region => !ids || ids.includes(region.id)).map(({ id, description, mode, sourceBox, targetBox }) =>
   ({ id, description: description.trim(), mode, sourceBox, ...(mode === 'move' ? { targetBox } : {}) }));
 
-export async function runRegions(engine) {
-  const issue = problems(engine);
-  if (issue) { toast(issue); return; }
+export async function runRegions(engine, ids = null) {
+  const issue = problems(engine, ids);
+  if (issue) { toast(issue); return undefined; }
   const label = engine === 'flux' ? 'FLUX.3 Klein' : 'Inpaint FLUX.1';
-  await guarded(`${label} đang vẽ lại ảnh… khoảng 10–15 giây`, async () => {
+  return guarded(`${label} đang vẽ lại ảnh… khoảng 10–15 giây`, async () => {
     const data = await api('/api/tool', {
       tool: engine === 'flux' ? 'fluxEdit' : 'inpaint',
       image: state.image,
-      options: { regions: payload(), instruction: $('instruction').value.trim() }
+      options: { regions: payload(ids), instruction: $('instruction').value.trim() }
     });
     showPreview({ before: data.source, after: data.image, title: label, meta: `${seconds(data.latencyMs)} · ${money(data.costUsd)}`, detail: `Gửi tới model: ${data.sent || ''}`, label });
     toast(`Xong trong ${seconds(data.latencyMs)}, chi phí ${money(data.costUsd)}. Bấm Áp dụng để giữ kết quả.`, true);
+    return data;
   });
 }
 
@@ -163,7 +167,8 @@ export function initStage() {
   const frame = $('frame');
   frame.addEventListener('pointerdown', event => {
     if (state.busy || event.button !== 0) return;
-    if (document.body.dataset.tab !== 'edit' && document.body.dataset.tab !== 'copilot') return;
+    // Other tabs only accept the new position Copilot asked for.
+    if (document.body.dataset.tab !== 'edit' && !regions.placingTarget) return;
     if (!regions.placingTarget && regions.list.length >= MAX_REGIONS) { toast(`Tối đa ${MAX_REGIONS} vùng mỗi lần chạy.`); return; }
     frame.setPointerCapture(event.pointerId);
     drag = { start: pointFromEvent(event), box: null };

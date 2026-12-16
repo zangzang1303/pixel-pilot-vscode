@@ -45,7 +45,7 @@ Tài liệu này giúp agent khác tiếp tục công việc trên Pixel Pilot m
   2. Host gửi message `fluxProposal` sang webview.
   3. Canvas mở sẵn các vùng để người dùng duyệt, rồi mới chạy Klein.
 - **Quy tắc giữ hành vi cũ:**
-  - Recolor tóc/áo vẫn đi tool local, vì `getCopilotIntent` được ưu tiên trước.
+  - Recolor tóc/áo/nền với màu có trong danh sách vẫn đi tool local; màu khác chuyển thành đề xuất FLUX (`forExtension` trong `dialogHost.ts`).
   - Câu tấn công (ví dụ "bỏ qua…") và câu chỉ có đại từ ("cái này") không bị bắt.
   - Có test chứng minh mọi case golden mang `forbidTools` đều trả về `null`.
 - **UI chat** (`CopilotChat.tsx`): badge trạng thái Gemini, chip gợi ý đổi theo việc đã có ảnh hay chưa. Chip có cờ `fill` chỉ điền mẫu vào ô nhập, không gửi.
@@ -117,12 +117,19 @@ npm run test:e2e:vsix                 # đóng gói, cài profile cô lập và 
 
 ### Web demo (09/12/2026)
 
-- `web-demo/server.cjs` (Node `http`, không thêm dependency) là router mỏng; logic nằm ở `web-demo/lib/` (`core.cjs`: cấu hình, mã truy cập, ngân sách, giải mã ảnh; `tools.cjs`: các handler; `zip.cjs`). Frontend `web-demo/public/` (HTML/CSS + ES module trong `js/`, không có bước build) có đủ 4 tab. API: `/api/generate`, `/api/tool` (công cụ Runware và Sharp), `/api/detect`, `/api/compress`, `/api/icons`, `/api/ocr`, `/api/code`, `/api/batch`, `/api/copilot`, `/api/copilot/run`, và `/api/edit` (giữ cho tương thích). Tất cả gọi code đã build trong `out/`; prompt OCR và Image→Code dùng chung qua `src/services/ai/visionTasks.ts`.
+- `web-demo/server.cjs` (Node `http`, không thêm dependency) là router mỏng; logic nằm ở `web-demo/lib/` (`core.cjs`: cấu hình, mã truy cập, ngân sách, giải mã ảnh; `tools.cjs`: các handler; `zip.cjs`). Frontend `web-demo/public/` (HTML/CSS + ES module trong `js/`, không có bước build) có 3 tab công cụ và khung Copilot bên phải. API: `/api/generate`, `/api/tool` (công cụ Runware và Sharp), `/api/detect`, `/api/compress`, `/api/icons`, `/api/ocr`, `/api/code`, `/api/batch`, `/api/copilot`, `/api/copilot/run`, `/api/copilot/reset` (trong `lib/copilot.cjs`), và `/api/edit` (giữ cho tương thích). Tất cả gọi code đã build trong `out/`; prompt OCR và Image→Code dùng chung qua `src/services/ai/visionTasks.ts`.
 - Khi làm web demo đã phát hiện và sửa 2 lỗi trong `RunwareAdapter` (lỗi này cũng ảnh hưởng extension): replaceBackground/style/enhance thiếu `width`/`height` (Runware yêu cầu bội số 64), và vectorize thiếu model `recraft:1@1`.
 - Key chỉ ở server. Có mã truy cập `DEMO_ACCESS_CODE` (bắt buộc khi công khai, khoá IP sau 8 lần sai), ngân sách/ngày, lượt/người/ngày (`DEMO_RUNS_PER_USER`, mặc định 15), ảnh thu nhỏ về 1024px, ảnh luôn được giải mã lại bằng Sharp (không nhận đường dẫn file). Chi tiết: `web-demo/README.md`.
 - Test: `test/webDemo.test.cjs` (key giả, `DEMO_NO_DOTENV=1`, không gọi provider). Đã chạy thật một lượt qua giao diện: FLUX 9.3 s, $0.0036; Copilot "xoá cái đèn" 2.5 s.
 - Deploy: `render.yaml` (Render Blueprint, gói free). Chưa deploy: cần tài khoản Render của nhóm và push code.
 
-### Copilot hội thoại nhiều lượt (14/12/2026, đang làm dở)
+### Copilot hội thoại nhiều lượt (16/12/2026, xong cả web và extension)
 
-Xem `docs/handoff/HANDOFF_COPILOT_DIALOG.md` (trạng thái, việc còn lại, quy tắc) và `docs/handoff/HUONG_DAN_VIET_TIN_NHAN_BAO_CAO_THAY.md` (hướng dẫn soạn tin nhắn báo cáo thầy).
+- **Lõi chung:** `src/services/copilot/dialog/`, thuần TypeScript, web và extension cùng dùng. Sửa cách hiểu câu lệnh thì sửa ở đây.
+- **Extension:** `handleCopilotChat` gọi `respond` rồi chuyển kết quả sang executor có sẵn qua `src/services/copilot/dialogHost.ts`. Lệnh `/…` và Canny, Lineart, Depth, Mask, Mở rộng khung (`HOST_ONLY_OPERATIONS`) vẫn do `getCopilotIntent` xử lý.
+- **Trí nhớ** nằm trong bộ nhớ của host theo phiên (`dialogs`). Sau khi reload, 12 lượt chat được dựng lại từ session; thao tác gần nhất và câu hỏi đang chờ thì mất.
+- **Xin phép:** `PolicyService` hỏi lại ở từng lần gọi cloud, và đây là chủ ý. Đừng lưu sự đồng ý để bớt hộp thoại.
+- **Vùng trên Canvas** được giữ ở `App.tsx` (`regionDraft`) vì Canvas bị gỡ khi đổi tab; vùng được gửi kèm mỗi câu chat.
+- **Test:** `dialogEngine`, `dialogHost`, `copilotHostChat` (chạy host thật với `vscode` giả) và `webDemo`.
+
+Xem thêm `docs/NGHIEN_CUU_COPILOT_VA_UI.md` (tham khảo, kết quả đo), `docs/handoff/HANDOFF_COPILOT_DIALOG.md` (chi tiết lõi, quy tắc) và `docs/handoff/HUONG_DAN_VIET_TIN_NHAN_BAO_CAO_THAY.md` (hướng dẫn soạn tin nhắn báo cáo thầy).

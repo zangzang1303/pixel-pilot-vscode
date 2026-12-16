@@ -421,3 +421,16 @@ Working-tree checks after T01?T07 slices and FLUX preview apply/discard wiring:
 | VSIX | `dist/pixel-pilot-vscode-1.1.0.vsix`, SHA-256 `8BDD0CBA867AAE37B6852D9928E9AD390F5153283F9DAF1B98B111F4D24305D6` |
 
 Môi trường: Windows 11, Node 22.11 (cài tạm `@rolldown/binding-win32-x64-msvc` bằng `--no-save` vì Vite 8 cần Node ≥ 22.12), bản test VS Code 1.85.2 trong `.vscode-test/`. Bản VS Code của máy đang chờ cập nhật nên runner bỏ qua; số tiến trình VS Code của người dùng không đổi trước và sau khi chạy. Chưa phải thử nghiệm OS cài sạch.
+
+### Ứng viên VSIX 16/12/2026 (Copilot nhiều lượt, web và extension chung lõi)
+
+| Lệnh | Kết quả |
+|---|---|
+| `node scripts/run-tests.cjs` | PASS 267/267 |
+| `npm run lint` | PASS |
+| `npm run test:e2e:vsix` | PASS: cấu trúc gói, cài profile cô lập, Extension Host E2E, Studio UI E2E trên bản đã cài (thêm: hỏi lại bằng chip, trả lời, huỷ) |
+| `node scripts/eval-copilot-dialog-live.cjs` | Luật + Flash-Lite 83/85 lượt; core 76/76, câu khó 7/9, an toàn 3/3. Xem `evals/copilot/DIALOG_LIVE.md` |
+| Web demo, Edge headless, Gemini và FLUX thật | "đổi màu cái ghế" → Xanh navy → FLUX.3 9.2 giây, $0.0024 → áp dụng → hoàn tác; không lỗi trang, không tràn ngang trên mobile |
+| VSIX | `dist/pixel-pilot-vscode-1.1.0.vsix`, SHA-256 `082411D5FEC11A781DE27AA7759487319C0E446BA6F146BA05C59DA63EB28398` |
+
+Chưa kiểm chứng: chat trong extension với Gemini thật (test host dùng Gemini giả), và người dùng ngoài nhóm.

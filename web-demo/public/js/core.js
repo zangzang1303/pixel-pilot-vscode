@@ -13,9 +13,9 @@ export const state = {
 };
 try { state.code = sessionStorage.getItem('pp-demo-code') || ''; } catch { /* storage may be blocked */ }
 
-const listeners = { image: [], usage: [] };
+const listeners = { image: [], usage: [], regions: [] };
 export const on = (event, fn) => listeners[event].push(fn);
-const emit = event => listeners[event].forEach(fn => fn());
+export const emit = event => listeners[event].forEach(fn => fn());
 
 // ---------- server ----------
 export async function api(path, body) {
@@ -124,6 +124,21 @@ function pushHistory(label) {
   state.history.unshift({ image: state.image, full: state.full, label });
   state.history = state.history.slice(0, 16);
   renderHistory();
+}
+/** Step back to the picture before the current one. Returns its label, or '' when there is none. */
+export async function undoImage() {
+  const index = state.history.findIndex(item => item.image === state.image);
+  const previous = state.history[index + 1];
+  if (index < 0 || !previous) return '';
+  state.history.splice(index, 1);
+  state.image = previous.image;
+  state.full = previous.full;
+  $('photo').src = previous.image;
+  $('downloadCurrent').href = previous.full;
+  hidePreview();
+  renderHistory();
+  emit('image');
+  return previous.label;
 }
 function renderHistory() {
   const box = $('history');
@@ -240,5 +255,5 @@ export function initTabs() {
   document.querySelectorAll('[data-tab]').forEach(tab => tab.addEventListener('click', () => switchTab(tab.dataset.tab)));
   let saved = 'edit';
   try { saved = sessionStorage.getItem('pp-demo-tab') || 'edit'; } catch { /* ignore */ }
-  switchTab(['generate', 'edit', 'dev', 'copilot'].includes(saved) ? saved : 'edit');
+  switchTab(['generate', 'edit', 'dev'].includes(saved) ? saved : 'edit');
 }
