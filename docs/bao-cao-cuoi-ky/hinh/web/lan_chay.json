@@ -1,0 +1,62 @@
+{
+ "sinh_anh": [
+  "Đã sinh 4 ảnh, tổng $0.004.",
+  "seed 2026 · $0.001",
+  "seed 2027 · $0.001",
+  "seed 2028 · $0.001",
+  "seed 2029 · $0.001"
+ ],
+ "tim_vung": "Gemini khoanh 1 vùng trong 17.8 giây. Kiểm tra khung rồi chọn chế độ.",
+ "flux_3_vung": "FLUX.3 Klein | 9.2 giây · $0.0024 | Gửi tới model: r1 (edit): armchair; r2 (move): white mug; r3 (remove): framed landscape painting · Mustard yellow velvet chair",
+ "tach_nen": "Tách nền | Runware BiRefNet · 10.5 giây · $0.0006 | ",
+ "phong_to_2x": "Phóng to ×2 | Runware upscale ×2 · 10.5 giây · $0.0006 | ",
+ "tang_net": "Tăng nét | Sharp: tăng nét và tương phản (cơ bản) · 0.3 giây · miễn phí | ",
+ "style_anime": "Đổi phong cách | FLUX.3 Klein (anime) · 8.7 giây · $0.0024 | ",
+ "style_3d_pixar": "Đổi phong cách | FLUX.3 Klein (3d_pixar) · 8.0 giây · $0.0024 | ",
+ "style_pixel_art": "Đổi phong cách | FLUX.3 Klein (pixel_art) · 7.7 giây · $0.0024 | ",
+ "style_cyberpunk": "Đổi phong cách | FLUX.3 Klein (cyberpunk) · 5.9 giây · $0.0024 | ",
+ "style_oil_painting": "Đổi phong cách | FLUX.3 Klein (oil_painting) · 7.4 giây · $0.0024 | ",
+ "style_sketch": "Đổi phong cách | FLUX.3 Klein (sketch) · 8.3 giây · $0.0024 | ",
+ "do_sau": "Bản đồ độ sâu | Runware Preprocessor (DEPTH) · 8.8 giây · $0.0013 | ",
+ "do_bien": "Dò biên | Runware Preprocessor (CANNY) · 6.1 giây · $0.0006 | ",
+ "mo_rong": "Mở rộng khung | Sharp: mở rộng khung bằng viền màu (cơ bản) · 0.1 giây · miễn phí | ",
+ "svg": "Chuyển SVG | Runware vectorize · 15.3 giây · $0.01 | ",
+ "mo_ta": "LỖI/CHỮ: Mô tả ảnh xong ($0.0074). || Mô tả ảnh: The image depicts a cozy corner of a room with a warm and inviting ambiance. A plush red armchair with tufted detailing is positioned against a beige wall, offering a comfortable seating option. To the right of the armchair, a wooden coffee table holds a white ceramic mug, suggesting a moment of relaxation or a break. Above the table, a framed landscape painting adds a touch of nature and tranquility to the space.",
+ "thay_nen": "Thay nền | FLUX.3 Klein (thay nền) · 7.6 giây · $0.0024 | ",
+ "cao_photorealistic": "Đã sinh 1 ảnh, tổng $0.001.",
+ "cao_pixel": "Đã sinh 1 ảnh, tổng $0.001.",
+ "cao_anime": "Đã sinh 1 ảnh, tổng $0.001.",
+ "cao_cyberpunk": "Đã sinh 1 ảnh, tổng $0.001.",
+ "cao_icon": "Đã sinh 1 ảnh, tổng $0.001.",
+ "inpaint": "Inpaint FLUX.1 | 9.8 giây · $0.0015 | Gửi tới model: A mustard yellow velvet armchair (in place of the armchair); same lighting and perspective, photorealistic, seamless",
+ "nen_webp80": "1.51 MB → 63.4 KB (−96%) · 1024×768",
+ "nen_avif60": "1.51 MB → 47.2 KB (−97%) · 1024×768",
+ "nen_jpeg80": "1.51 MB → 82.6 KB (−95%) · 1024×768",
+ "icon_android": "6 file: android/mipmap-mdpi/ic_launcher.png, android/mipmap-hdpi/ic_launcher.png, android/mipmap-xhdpi/ic_launcher.png, android/mipmap-xxhdpi/ic_launcher.png, android/mipmap-xxxhdpi/ic_launcher.png, android/playstore-icon-512.png",
+ "icon_ios": "6 file: ios/AppIcon.appiconset/icon-1024.png, ios/AppIcon.appiconset/icon-180.png, ios/AppIcon.appiconset/icon-120.png, ios/AppIcon.appiconset/icon-167.png, ios/AppIcon.appiconset/icon-152.png, ios/AppIcon.appiconset/Contents.json",
+ "icon_all": "20 file: web/favicon.ico, web/favicon-16x16.png, web/favicon-32x32.png, web/apple-touch-icon.png, web/android-chrome-192x192.png, web/android-chrome-512x512.png, …",
+ "icon_web": "8 file: web/favicon.ico, web/favicon-16x16.png, web/favicon-32x32.png, web/apple-touch-icon.png, web/android-chrome-192x192.png, web/android-chrome-512x512.png, …",
+ "code": {
+  "dai": 4944,
+  "tailwind": false
+ },
+ "ocr": "OCR · 8 dòng | Gói Sáng tạo\nDành cho nhóm làm sản phẩm nhỏ\n199.000₫ / tháng\nSinh ảnh không giới hạn\nXuất icon cho web, Android, iOS\nLưu lịch sử 30 ngày\nHỗ trợ qua email\nBắt đầu dùng thử",
+ "batch": "TC1.jpg\t55 KB → 63 KB\nTC2.jpg\t251 KB → 140 KB\nTC3.jpg\t133 KB → 51 KB\nTC4.jpg\t4 KB → 6 KB\nTC5.jpg\t48 KB → 30 KB",
+ "code_lan1": {
+  "dai": 4089,
+  "tailwind": true
+ },
+ "code_lan2": {
+  "dai": 3780,
+  "tailwind": true
+ },
+ "code_lan3": {
+  "dai": 3894,
+  "tailwind": true
+ },
+ "copilot_ghe": "FLUX.3 Klein | 8.2 giây · $0.0024 | Gửi tới model: r1 (edit): chair · Change the chair to navy blue",
+ "copilot_ke_hoach": "✓ Xong trong 27.1 giây, $0.0012.\nKết quả đang ở khung xem trước.\n\nÁp dụng\nBỏ qua",
+ "vung_2": "FLUX.3 Klein | 7.8 giây · $0.0024 | Gửi tới model: r2 (edit): lamp · Replace the lamp with a green plant in a ceramic pot",
+ "flux_3_vung_lan_2": "FLUX.3 Klein | 7.1 giây · $0.0024 | Gửi tới model: r1 (edit): armchair; r2 (move): cái cốc trắng; r3 (remove): painting · ghế màu vàng mù tạt, chất liệu nhung",
+ "flux_3_vung_lan_3": "FLUX.3 Klein | 7.4 giây · $0.0024 | Gửi tới model: r1 (edit): armchair; r2 (move): white cup; r3 (remove): painting · A mustard yellow velvet armchair"
+}

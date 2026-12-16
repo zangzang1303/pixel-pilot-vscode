@@ -1,50 +1,73 @@
 # Định vị Pixel Pilot và so sánh đối thủ
 
-> Cập nhật: 09/12/2026. Trả lời góp ý của giảng viên hướng dẫn: (1) ứng dụng định vị so với sản phẩm nào trong danh sách; (2) tích hợp FLUX.3 Klein (Runware) với chỉnh sửa theo bounding box.
+> Cập nhật: 16/12/2026. Trả lời góp ý của giảng viên hướng dẫn: (1) ứng dụng định vị so với sản phẩm nào trong danh sách; (2) tích hợp FLUX.3 Klein (Runware) với chỉnh sửa theo bounding box.
+>
+> Mục 1–3 so sánh dựa trên trang công bố của từng hãng, **chưa phải kết quả dùng thử song song**. "Chưa thấy công bố" nghĩa là nhóm không tìm thấy thông tin, không có nghĩa là sản phẩm không có tính năng đó.
 
 ## 1. Định vị
 
-**Pixel Pilot là AI image studio nằm ngay trong VS Code, dành cho lập trình viên** cần xử lý nhanh ảnh cho sản phẩm: tách nền, sửa đối tượng, tạo icon, xuất WebP, rồi chèn thẳng vào mã nguồn.
+**Pixel Pilot là AI image studio nằm trong VS Code, dành cho lập trình viên** cần xử lý nhanh ảnh cho sản phẩm: tách nền, sửa đối tượng, tạo icon, xuất WebP, rồi chèn vào mã nguồn.
 
-Trong danh sách tham khảo, Pixel Pilot thuộc nhóm **"2. Thiết kế nhanh, Marketing & Mạng xã hội"**. Pixel Pilot không cạnh tranh ở nhóm "Chuyên nghiệp & Nhiếp ảnh" (Photoshop, Lightroom, Luminar Neo): các sản phẩm đó phục vụ designer/nhiếp ảnh gia chỉnh từng pixel, còn người dùng của Pixel Pilot cần kết quả "đủ tốt" trong vài giây mà không rời IDE.
+Trong danh sách tham khảo, Pixel Pilot thuộc nhóm **"2. Thiết kế nhanh, Marketing & Mạng xã hội"**, không cạnh tranh ở nhóm "Chuyên nghiệp & Nhiếp ảnh".
 
 | Vai trò | Sản phẩm | Lý do chọn |
 |---|---|---|
-| **Đối thủ chính** | **Canva AI (Magic Studio)** | Gần nhất về chức năng và đối tượng "không chuyên": Magic Edit (sửa vùng bằng câu lệnh), Magic Grab (tách/di chuyển chủ thể), xoá nền |
-| Đối thủ phụ | **Photoroom** | Trùng mảng tách nền sản phẩm; nhóm đã có pipeline BiRefNet và benchmark tách nền |
-| Mốc chất lượng tham chiếu | Photoshop (Generative Fill) | "Trần" chất lượng của sửa ảnh bằng AI; dùng để đối chiếu, không cạnh tranh về giá/đối tượng |
-| Không so sánh trực tiếp | Lightroom, Luminar Neo, Picsart | Lightroom/Luminar thiên về xử lý ảnh chụp hàng loạt; Picsart thiên về mobile/mạng xã hội |
+| **Đối thủ chính (trong danh sách)** | **Canva AI** | Gần nhất về chức năng: Magic Edit (sửa vùng), Magic Grab (di chuyển), Magic Eraser (xoá) |
+| Đối thủ phụ | **Photoroom** | Trùng mảng tách nền sản phẩm |
+| Mốc chất lượng tham chiếu | Photoshop | Dùng để đối chiếu, không cạnh tranh về đối tượng người dùng |
+| **Đối thủ trực tiếp trong IDE (ngoài danh sách)** | **ImageGen** (extension VS Code), Cursor | Cùng đối tượng lập trình viên, cùng đưa ảnh vào dự án |
+| Giải pháp thay thế | ChatGPT Images, Gemini | Sửa ảnh bằng hội thoại, không cần cài công cụ riêng |
+| Không so sánh trực tiếp | Lightroom, Luminar Neo, Picsart | Thiên về ảnh chụp, mobile hoặc mạng xã hội |
 
 ## 2. So sánh tính năng
 
-| Tính năng | Pixel Pilot | Canva Magic Studio | Photoroom | Photoshop |
+### 2.1 Với các trình sửa ảnh
+
+| Tính năng | Pixel Pilot | Canva | Photoroom | Photoshop | ChatGPT Images |
+|---|---|---|---|---|---|
+| Sửa một vùng bằng câu lệnh | Có, FLUX.3 Klein | Có, [Magic Edit](https://canva.com/features/ai-photo-editing/) | Sửa bằng câu lệnh ["Describe Any Change"](https://docs.photoroom.com/image-editing-api-plus-plan/pricing); chọn vùng: chưa thấy công bố | Có, Generative Fill | Có, [công cụ Select](https://help.openai.com/en/articles/9055440-editing-your-images-with-dall-e) |
+| Di chuyển đối tượng | Có, khung gốc → khung đích | Có, [Magic Grab](https://www.canva.com/help/using-magic-grab/) | Chưa thấy công bố | Có | Chưa thấy công cụ riêng |
+| Xoá đối tượng | Có | Có, [Magic Eraser](https://www.canva.com/features/magic-eraser/) | API có xoá chữ; xoá vật thể bất kỳ: chưa thấy công bố | Có, Remove tool | Yêu cầu bằng câu lệnh |
+| Sửa + di chuyển + xoá trong một lần gọi model | Có, trộn tối đa 5 vùng | Ba công cụ riêng | Chưa thấy công bố | Chưa thấy công bố | Chưa thấy công bố |
+| Tách nền | Có (cloud hoặc local) | Có | Có, thế mạnh chính | Có | Chưa xác minh |
+| Trợ lý hội thoại nhiều lượt | Có, tiếng Việt, hỏi lại khi thiếu thông tin | Có, [Canva AI 2.0](https://www.canva.com/newsroom/news/canva-create-2026-ai/) | Dùng được qua [MCP trong Claude](https://www.photoroom.com/api/edit-image) | Có, [AI Assistant](https://helpx.adobe.com/photoshop/desktop/use-ai-assistant/work-with-ai-assistant.html) (beta) | Có |
+| Làm việc trong VS Code, chèn ảnh vào code | Có | Chưa thấy công bố | Chưa thấy công bố | Chưa thấy công bố | Chưa thấy công bố |
+| Template, làm việc nhóm, bản mobile | **Không** | Có | Có bản mobile | Có bản mobile | Có bản mobile |
+
+### 2.2 Với công cụ dành cho lập trình viên
+
+| Tiêu chí | Pixel Pilot | [ImageGen](https://marketplace.visualstudio.com/items?itemName=marquaye.vscode-imagegen) | [Simple Image Editor](https://marketplace.visualstudio.com/items?itemName=addios4u.simple-image-editor) | [Cursor 2.4](https://cursor.com/changelog/2-4) |
 |---|---|---|---|---|
-| Sửa đối tượng trong vùng bằng câu lệnh | Có — FLUX.3 Klein, tối đa 5 vùng/lần | Có (Magic Edit) | Hạn chế | Có (Generative Fill) |
-| Di chuyển / đổi kích thước đối tượng | Có — vùng chế độ *Di chuyển* (sourceBox → targetBox) | Có (Magic Grab) | Không | Có (thao tác tay + Generative Fill) |
-| Xoá đối tượng, tự lấp nền | Có — vùng chế độ *Xoá* (FLUX) hoặc mask inpaint | Có (Magic Eraser) | Có | Có (Remove tool) |
-| Kết hợp sửa + di chuyển + xoá trong **một** lần chạy | Có | Không (từng thao tác riêng) | Không | Không |
-| Tách nền | Có (BiRefNet, ComfyUI local, Sharp) | Có | Có — thế mạnh chính | Có |
-| Chạy offline / local | Có (ComfyUI, InvokeAI, Sharp) | Không | Không | Một phần |
-| Làm việc trong IDE, chèn ảnh vào code | **Có** — Insert to Code, export preset WebP/PNG, icon bundle | Không | Không | Không |
-| Lịch sử rẽ nhánh (DAG), xem trước rồi mới áp dụng | Có | Lịch sử tuyến tính | Hạn chế | History tuyến tính |
-| Trợ lý AI điều khiển bằng chat | Có (Copilot) | Có | Không | Có (Firefly) |
+| Sinh ảnh trong IDE | Có | Có, nhiều model cloud | Có | Có, Nano Banana Pro |
+| Sửa ảnh có sẵn | Có, theo vùng và theo mask | Có, qua Copilot Chat; theo vùng: chưa thấy công bố | Có layer, filter, sinh ảnh vào vùng chọn | Changelog không mô tả |
+| Đưa ảnh vào dự án | Chèn vào code, WebP/PNG, bộ icon | Tự xuất WebP, chèn link Markdown | Chưa xác minh | Lưu vào `assets/` |
+| Chạy model local | Có (ComfyUI, ONNX) | Chưa thấy công bố | Chưa thấy công bố | Chưa thấy công bố |
+| MCP cho AI agent | **Chưa có** | Có | Chưa thấy công bố | Không áp dụng |
+| Đã phát hành trên Marketplace | **Chưa** (cài bằng VSIX) | Có, 1.313 lượt cài | Có, 458 lượt cài | Có sẵn trong Cursor |
+
+### 2.3 Kết luận
+
+**Điểm mạnh:** sửa, di chuyển và xoá nhiều vùng trong một lần chạy; có phương án chạy local; trả tiền theo lượt; luôn xem trước rồi mới áp dụng, lịch sử rẽ nhánh; Copilot tiếng Việt; ảnh đi thẳng vào mã nguồn.
+
+**Điểm yếu:** chưa có người dùng ngoài nhóm; chưa lên Marketplace; chưa có MCP cho AI agent khác gọi; không có template, cộng tác hay bản mobile; người dùng phải tự có API key; chưa đo chất lượng song song với đối thủ.
+
+**Không nên nói khi bảo vệ:** "chỉ Pixel Pilot làm ảnh trong IDE" (ImageGen và Cursor đã có), hoặc "chỉ Pixel Pilot có trợ lý chat" (Canva, Photoshop, ChatGPT đều có). Điểm khác biệt là **tổ hợp**: sửa theo vùng + đầu ra cho lập trình viên + chạy local, trong cùng một extension.
 
 ## 3. So sánh chi phí
 
-| Sản phẩm | Hình thức | Giá tham khảo (USD) |
+| Sản phẩm | Hình thức | Giá tham khảo (USD, 16/12/2026) |
 |---|---|---|
-| **Pixel Pilot + FLUX.3 Klein** | Trả theo lần chạy (Runware) | Đo thật: **$0.0036** mỗi lần sửa ảnh 1024px, $0.0261 với ảnh 4K (gửi đi ở 2048px). Bảng giá niêm yết của Runware: ≈ $0.0024 cho 1024²; số đo cao hơn, nguyên nhân chưa xác minh (có thể ảnh tham chiếu đầu vào cũng bị tính phí). Tính năng local miễn phí |
-| Canva Pro | Thuê bao | ≈ $15/tháng hoặc $120/năm (thay đổi theo khu vực) |
-| Photoroom Pro | Thuê bao | $12.99/tháng hoặc ≈ $89.99/năm |
-| Photoshop (Creative Cloud Pro) | Thuê bao | $69.99/tháng (gói năm, trả tháng) |
+| **Pixel Pilot + FLUX.3 Klein** | Trả theo lần chạy (Runware) | Đo thật khi benchmark: **$0.0036** mỗi lần sửa ảnh 1024px, $0.0261 với ảnh 4K. Runware niêm yết $0.0024 cho 1024×1024. Tính năng local miễn phí |
+| Canva Pro | Thuê bao | [$18/tháng](https://www.canva.com/pricing/); $144/năm theo [felloai](https://felloai.com/canva-pricing/) (bên thứ ba) |
+| Photoroom Pro | Thuê bao | $12.99/tháng hoặc $89.99/năm theo [costbench](https://costbench.com/software/ai-design-tools/photoroom/) (bên thứ ba) |
+| Photoroom API | Theo ảnh | [$0.02](https://www.photoroom.com/api/remove-background) tách nền, [$0.10](https://docs.photoroom.com/image-editing-api-plus-plan/pricing) mỗi lần sửa ảnh |
+| Photoshop | Thuê bao | $22.99/tháng riêng Photoshop, $69.99/tháng Creative Cloud Pro (nguồn bên thứ ba; [trang Adobe](https://www.adobe.com/products/photoshop/plans.html) hiển thị giá theo khu vực) |
+| Gemini Nano Banana 2 (API) | Theo ảnh | Khoảng [$0.067](https://aistudio.google.com/docs/pricing) mỗi ảnh 1K |
+| ImageGen | Extension miễn phí | Người dùng trả phí API của model |
 
-Với một lập trình viên sửa khoảng 200 ảnh 1024px mỗi tháng, chi phí FLUX.3 Klein ≈ 200 × $0.0036 ≈ **$0.72/tháng** (theo số đo thật), thấp hơn nhiều so với các thuê bao trên. Lưu ý: Runware yêu cầu tài khoản đã nạp tối thiểu $5 (hoặc đã có hoá đơn) mới cho chạy model bên ngoài như FLUX.
+Sửa 200 ảnh 1024px mỗi tháng bằng FLUX.3 Klein tốn khoảng 200 × $0.0036 ≈ **$0.72**. Con số này chỉ so **riêng việc sửa ảnh**: gói thuê bao của Canva hay Adobe còn gồm template, kho ảnh, lưu trữ và nhiều công cụ khác. Runware yêu cầu tài khoản đã nạp tối thiểu $5 (hoặc đã có hoá đơn) mới cho chạy model bên ngoài như FLUX.
 
-Nguồn giá (kiểm tra lại trên trang chính thức trước khi bảo vệ):
-[Runware FLUX.3 Klein](https://runware.ai/docs/models/bfl-flux-3-image-klein) ·
-[Canva pricing](https://www.canva.com/pricing/) · [Piktochart — Canva pricing 2026](https://piktochart.com/blog/canva-pricing-2026-costs-raised/) ·
-[Photoroom pricing](https://www.photoroom.com/en/pricing) · [softwares.com — Photoroom](https://www.softwares.com/software/photoroom/pricing) ·
-[Adobe — thay đổi gói Creative Cloud](https://helpx.adobe.com/creative-cloud/policy-pricing/plan-details-worldwide.html)
+Giá FLUX.3 Klein: [tài liệu Runware](https://runware.ai/docs/models/bfl-flux-3-image-klein). Giới hạn 5 vùng là do Pixel Pilot đặt, không phải giới hạn Runware công bố. Kiểm tra lại giá trên trang chính thức trước khi bảo vệ.
 
 ## 4. Tích hợp FLUX.3 Klein
 
@@ -77,7 +100,7 @@ Cột Canva để trống vì nhóm **chưa đo tay**; chỉ điền khi có s�
 
 **Bài học khi tích hợp:** prompt dạng mệnh lệnh ("Remove `<lamp>`") khiến Klein bỏ qua thao tác xoá. Prompt mô tả kết quả cuối cùng ("`<lamp>` is gone: where it was there is only the surrounding background") cho kết quả xoá sạch, nối nền liền mạch. `buildFluxRegionPrompt` đã chuyển sang cách viết này và có unit test khoá lại.
 
-**So với giá đối thủ:** một lần sửa ảnh 1024px tốn khoảng $0.0036, tức khoảng 90 đồng. Canva Pro khoảng $15/tháng, Photoroom Pro $12.99/tháng, Photoshop trong Creative Cloud Pro $69.99/tháng (bảng mục 3). Với $1 nhóm sửa được khoảng 270 ảnh, trả theo lượt dùng, không cần thuê bao.
+**So với giá đối thủ:** một lần sửa ảnh 1024px tốn khoảng $0.0036, tức khoảng 90 đồng. Với $1 nhóm sửa được khoảng 270 ảnh. Giá các đối thủ và lưu ý khi so với gói thuê bao nằm ở mục 3.
 
 Rubric chất lượng: (a) đúng yêu cầu, (b) giữ nguyên vùng ngoài box, (c) đường nối/ánh sáng tự nhiên, (d) tốc độ.
 

@@ -1,0 +1,144 @@
+{
+  "date": "2026-12-16T14:57:48.536Z",
+  "model": "runware:112@5",
+  "runs": 3,
+  "spentUsd": 0.0084,
+  "rows": [
+    {
+      "id": "TC1",
+      "run": 1,
+      "success": true,
+      "latencyMs": 4879,
+      "wallMs": 5983,
+      "costUsd": 0.0006,
+      "costStatus": "actual"
+    },
+    {
+      "id": "TC2",
+      "run": 1,
+      "success": true,
+      "latencyMs": 9192,
+      "wallMs": 10901,
+      "costUsd": 0.0006,
+      "costStatus": "actual"
+    },
+    {
+      "id": "TC3",
+      "run": 1,
+      "success": true,
+      "latencyMs": 19172,
+      "wallMs": 20224,
+      "costUsd": 0.0006,
+      "costStatus": "actual"
+    },
+    {
+      "id": "TC4",
+      "run": 1,
+      "success": true,
+      "latencyMs": 4737,
+      "wallMs": 5257,
+      "costUsd": 0.0006,
+      "costStatus": "actual"
+    },
+    {
+      "id": "TC5",
+      "run": 1,
+      "success": true,
+      "latencyMs": 4296,
+      "wallMs": 5155,
+      "costUsd": 0.0006,
+      "costStatus": "actual"
+    },
+    {
+      "id": "TC1",
+      "run": 2,
+      "success": true,
+      "latencyMs": 6023,
+      "wallMs": 7105,
+      "costUsd": 0.0006,
+      "costStatus": "actual"
+    },
+    {
+      "id": "TC2",
+      "run": 2,
+      "success": true,
+      "latencyMs": 10089,
+      "wallMs": 11955,
+      "costUsd": 0.0006,
+      "costStatus": "actual"
+    },
+    {
+      "id": "TC3",
+      "run": 2,
+      "success": true,
+      "latencyMs": 5029,
+      "wallMs": 6104,
+      "costUsd": 0.0006,
+      "costStatus": "actual"
+    },
+    {
+      "id": "TC4",
+      "run": 2,
+      "success": true,
+      "latencyMs": 3307,
+      "wallMs": 3877,
+      "costUsd": 0.0006,
+      "costStatus": "actual"
+    },
+    {
+      "id": "TC5",
+      "run": 2,
+      "success": true,
+      "latencyMs": 2804,
+      "wallMs": 4088,
+      "costUsd": 0.0006,
+      "costStatus": "actual"
+    },
+    {
+      "id": "TC1",
+      "run": 3,
+      "success": true,
+      "latencyMs": 4430,
+      "wallMs": 5536,
+      "costUsd": 0.0006,
+      "costStatus": "actual"
+    },
+    {
+      "id": "TC2",
+      "run": 3,
+      "success": false,
+      "latencyMs": 0,
+      "wallMs": 30011,
+      "costUsd": null,
+      "costStatus": "unknown",
+      "error": "Provider request timed out after 30000ms."
+    },
+    {
+      "id": "TC3",
+      "run": 3,
+      "success": true,
+      "latencyMs": 4799,
+      "wallMs": 6880,
+      "costUsd": 0.0006,
+      "costStatus": "actual"
+    },
+    {
+      "id": "TC4",
+      "run": 3,
+      "success": true,
+      "latencyMs": 4584,
+      "wallMs": 5121,
+      "costUsd": 0.0006,
+      "costStatus": "actual"
+    },
+    {
+      "id": "TC5",
+      "run": 3,
+      "success": true,
+      "latencyMs": 4600,
+      "wallMs": 5430,
+      "costUsd": 0.0006,
+      "costStatus": "actual"
+    }
+  ]
+}
