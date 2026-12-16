@@ -22,6 +22,13 @@ export interface FluxProposal {
   latencyMs?: number;
 }
 
+/** Regions drawn on one image, kept while the Canvas is unmounted and sent along with Copilot messages. */
+export interface RegionDraft {
+  imageUrl: string;
+  regions: FluxUiRegion[];
+  instruction: string;
+}
+
 /** Which box of which region the next drag draws. */
 export interface FluxDrawTarget {
   index: number;

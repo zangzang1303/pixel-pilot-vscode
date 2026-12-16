@@ -15,11 +15,14 @@ const clip = (value: unknown, max: number) => String(value ?? '').replace(/[\u00
  */
 export function sanitizeRegions(input: unknown): DialogRegion[] {
   if (!Array.isArray(input)) return [];
-  return input.slice(0, MAX_REGIONS).map((region: any, index) => ({
-    id: `r${index + 1}`,
-    label: clip(region?.label, 60),
-    mode: ['edit', 'move', 'remove'].includes(region?.mode) ? region.mode : undefined
-  }));
+  // Keep the number the user sees on the image (r1..r5); anything else gets the first free one.
+  const used = new Set<string>();
+  return input.slice(0, MAX_REGIONS).map((region: any) => {
+    let id = /^r[1-5]$/.test(String(region?.id)) && !used.has(region.id) ? String(region.id) : '';
+    for (let n = 1; !id; n++) if (!used.has(`r${n}`)) id = `r${n}`;
+    used.add(id);
+    return { id, label: clip(region?.label, 60), mode: ['edit', 'move', 'remove'].includes(region?.mode) ? region.mode : undefined };
+  });
 }
 
 export function sanitizeImage(input: unknown): DialogState['image'] {
@@ -74,6 +77,10 @@ const TOOL_LABELS: Record<DialogTool, string> = {
 
 const TARGET_LABELS: Record<string, string> = { hair: 'tóc', clothes: 'trang phục', background: 'nền' };
 
+export function recolorTargetLabel(target: string | undefined): string {
+  return TARGET_LABELS[target || ''] || target || '';
+}
+
 export function styleLabel(style: string | undefined): string {
   return STYLE_LABELS[style || ''] || style || '';
 }
@@ -85,7 +92,7 @@ export function stepLabel(step: DialogStep): string {
     case 'style': return `${base}: ${styleLabel(step.args.style)}`;
     case 'generate': return `${base}: "${step.args.prompt}"`;
     case 'replaceBackground': return `${base}: ${step.args.prompt}`;
-    case 'recolor': return `${base} ${TARGET_LABELS[step.args.target || ''] || step.args.target} sang ${step.args.color}`;
+    case 'recolor': return `${base} ${recolorTargetLabel(step.args.target)} sang ${step.args.color}`;
     case 'enhance': return step.args.strength === 'strong' ? `${base} (mạnh)` : step.args.strength === 'light' ? `${base} (nhẹ)` : base;
     default: return base;
   }

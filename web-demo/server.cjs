@@ -25,7 +25,9 @@ if (!fs.existsSync(path.join(rootDir, 'out', 'services', 'ai', 'visionTasks.js')
   process.exit(2);
 }
 const { config, httpError, sendJson, userId, usageView, checkAccess } = require('./lib/core.cjs');
-const { routes, legacyEdit } = require('./lib/tools.cjs');
+const { routes: toolRoutes, legacyEdit } = require('./lib/tools.cjs');
+const { routes: copilotRoutes } = require('./lib/copilot.cjs');
+const routes = { ...toolRoutes, ...copilotRoutes };
 const { describeProviderError } = require(path.join(rootDir, 'out', 'utils', 'providerErrors'));
 
 const publicDir = path.join(__dirname, 'public');
@@ -48,7 +50,7 @@ function serveStatic(req, res) {
 
 const SECURITY_HEADERS = {
   // frame-src blob: lets the Image→Code preview render generated HTML in a sandboxed frame.
-  'Content-Security-Policy': "default-src 'self'; img-src 'self' data: blob:; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self'; frame-src blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+  'Content-Security-Policy': "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self'; frame-src blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'no-referrer'
 };

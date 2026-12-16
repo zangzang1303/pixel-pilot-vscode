@@ -17,6 +17,18 @@ export interface RunRequest {
   toolName?: string;
   args?: Record<string, unknown>;
   targetRequestId?: string;
+  /** Boxes on the Canvas, so chat can refer to "@vùng 1". */
+  regions?: CopilotRegionContext[];
+}
+
+export interface CopilotRegionContext {
+  /** r1..r5, shown to the user as "vùng 1".."vùng 5". */
+  id: string;
+  description: string;
+  mode: 'edit' | 'move' | 'remove';
+  /** [top, left, bottom, right] on a 0..1000 grid. */
+  sourceBox: [number, number, number, number] | null;
+  targetBox: [number, number, number, number] | null;
 }
 
 export interface ProtocolError {
@@ -30,6 +42,31 @@ export type ProtocolParseResult =
   | { ok: false; error: ProtocolError };
 
 const validCommands = new Set<RunCommand>(['chat', 'analyze', 'tool', 'cancel']);
+
+function parseBox(input: unknown): CopilotRegionContext['sourceBox'] {
+  if (!Array.isArray(input) || input.length !== 4) return null;
+  if (!input.every(value => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1000)) return null;
+  const [top, left, bottom, right] = input.map(Math.round);
+  return bottom > top && right > left ? [top, left, bottom, right] : null;
+}
+
+/** Region context only helps wording and boxes, so a malformed entry is dropped instead of failing the chat. */
+function parseRegions(input: unknown): CopilotRegionContext[] {
+  if (!Array.isArray(input)) return [];
+  const seen = new Set<string>();
+  const regions: CopilotRegionContext[] = [];
+  for (const item of input.slice(0, 5) as any[]) {
+    const id = String(item?.id);
+    if (!/^r[1-5]$/.test(id) || seen.has(id)) continue;
+    seen.add(id);
+    regions.push({
+      id, description: typeof item.description === 'string' ? item.description.slice(0, 200) : '',
+      mode: ['edit', 'move', 'remove'].includes(item.mode) ? item.mode : 'edit',
+      sourceBox: parseBox(item.sourceBox), targetBox: parseBox(item.targetBox)
+    });
+  }
+  return regions;
+}
 
 export function parseRunRequest(input: unknown): ProtocolParseResult {
   let serialized: string;
@@ -71,7 +108,8 @@ export function parseRunRequest(input: unknown): ProtocolParseResult {
       text: typeof value.text === 'string' ? value.text : undefined,
       toolName: typeof value.toolName === 'string' ? value.toolName : undefined,
       args: value.args as Record<string, unknown> | undefined,
-      targetRequestId: typeof value.targetRequestId === 'string' ? value.targetRequestId : undefined
+      targetRequestId: typeof value.targetRequestId === 'string' ? value.targetRequestId : undefined,
+      ...(value.regions !== undefined ? { regions: parseRegions(value.regions) } : {})
     }
   };
 }

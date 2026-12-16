@@ -63,7 +63,7 @@ export const DIALOG_FUNCTIONS = [
   },
   {
     name: 'ask_clarification',
-    description: 'Hỏi lại một câu khi thiếu thông tin.',
+    description: 'Hỏi lại một câu khi thiếu thông tin. value của mỗi lựa chọn là câu trả lời đầy đủ bằng tiếng Việt như người dùng tự gõ ("tách nền"), không phải tên công cụ.',
     parameters: {
       type: 'OBJECT',
       properties: {
@@ -106,6 +106,12 @@ const str = (value: unknown, max: number) => (typeof value === 'string' ? value.
 
 export class DialogModelError extends Error {}
 
+/** Picking an option sends its value as the user's next message, so a tool name ("removeBackground") is replaced by the label. */
+function optionValue(option: any): string {
+  const value = str(option?.value, 120);
+  return !value || /^[a-z]+(?:[A-Z_][A-Za-z_]*)+$/.test(value) ? str(option?.label, 40) : value;
+}
+
 /** Turn one function call into a result, rejecting anything outside the contract. */
 export function parseFunctionCall(call: { name?: string; args?: any } | undefined, state: DialogState): DialogResult {
   if (!call?.name) throw new DialogModelError('Mô hình không gọi hàm nào.');
@@ -135,7 +141,7 @@ export function parseFunctionCall(call: { name?: string; args?: any } | undefine
     case 'ask_clarification': {
       const question = str(args.question, 200);
       const options: ClarifyOption[] = (Array.isArray(args.options) ? args.options : []).slice(0, 4)
-        .map((option: any) => ({ label: str(option?.label, 40), value: str(option?.value, 120) || str(option?.label, 40) }))
+        .map((option: any) => ({ label: str(option?.label, 40), value: optionValue(option) }))
         .filter((option: ClarifyOption) => option.label);
       if (!question) throw new DialogModelError('ask_clarification cần question.');
       return { type: 'clarify', question, options, allowFree: true };

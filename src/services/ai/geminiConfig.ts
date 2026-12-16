@@ -6,7 +6,7 @@ import { fetchWithTimeout } from '../../utils/fetchWithTimeout';
  * callers fall back to the next model when one is retired (404) or overloaded (503).
  */
 export const GEMINI_DEFAULT_MODEL = 'gemini-flash-lite-latest';
-export const GEMINI_FALLBACK_MODELS = ['gemini-flash-lite-latest', 'gemini-flash-latest', 'gemini-3-flash-preview'];
+export const GEMINI_FALLBACK_MODELS = ['gemini-flash-lite-latest', 'gemini-3-flash-preview', 'gemini-flash-latest'];
 
 export function geminiGenerateUrl(model: string = GEMINI_DEFAULT_MODEL): string {
   const safe = /^[a-z0-9.\-]+$/i.test(model) ? model : GEMINI_DEFAULT_MODEL;
@@ -32,7 +32,7 @@ export type GeminiFetch = (url: string, init: RequestInit, timeoutMs: number) =>
 
 /**
  * POST a generateContent body, trying the preferred model first and then the fallbacks when a
- * model is retired (404) or temporarily overloaded (503). Other errors (401/403/429/400) stop at once.
+ * model is retired (404), temporarily overloaded (503) or does not answer in time. Other errors (401/403/429/400) stop at once.
  */
 export async function postGemini(
   apiKey: string,
@@ -43,11 +43,23 @@ export async function postGemini(
   const models = [...new Set([options.model, ...GEMINI_FALLBACK_MODELS].filter((m): m is string => Boolean(m)))];
   let lastError: Error | undefined;
   for (const model of models) {
-    const res = await fetcher(geminiGenerateUrl(model), {
-      method: 'POST', headers: geminiHeaders(apiKey), body: JSON.stringify(body), signal: options.signal
-    }, options.timeoutMs ?? 60_000);
+    let res: Response;
+    try {
+      res = await fetcher(geminiGenerateUrl(model), {
+        method: 'POST', headers: geminiHeaders(apiKey), body: JSON.stringify(body), signal: options.signal
+      }, options.timeoutMs ?? 60_000);
+    } catch (error) {
+      // An overloaded model sometimes hangs instead of returning 503. A user's cancel still stops at once.
+      if (options.signal?.aborted) throw error;
+      lastError = error instanceof Error ? error : new Error(String(error));
+      continue;
+    }
     if (res.ok) return { json: await res.json(), model };
-    lastError = await geminiHttpError(options.label, res);
+    const httpError = await geminiHttpError(options.label, res);
+    // Free quotas are per model and small on previews: a fallback without quota is skipped, and the
+    // first model's error is the one worth reporting.
+    if (res.status === 429 && lastError) continue;
+    lastError = httpError;
     if (res.status !== 404 && res.status !== 503) throw lastError;
   }
   throw lastError || new Error(`${options.label}: no Gemini model available.`);

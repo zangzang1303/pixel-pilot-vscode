@@ -14,8 +14,6 @@ const out = rel => require(path.join(config.root, 'out', rel));
 const { RunwareAdapter, buildRegionInpaintPrompt } = out('services/ai/RunwareAdapter');
 const { ImageProcessor } = out('services/image/ImageProcessor');
 const { detectRegions, toEnglishInstruction, looksEnglish } = out('services/ai/RegionDetector');
-const { parseObjectEditIntent } = out('services/copilot/ObjectEditIntent');
-const { RulePlanner } = out('services/planner/RulePlanner');
 const { validateFluxRegions } = out('shared/tool-contracts');
 const { regionAlphaMask, featherMask, opaqueMask, compositeInsideMask } = out('utils/regionMask');
 const { buildIconSet, ICON_PLATFORMS } = out('utils/iconPresets');
@@ -60,8 +58,13 @@ async function adapterImage(result) {
 async function english(id, text, kind) {
   const clean = String(text || '').trim();
   if (!clean || looksEnglish(clean) || !config.geminiKey) return clean;
-  spendGemini(id);
-  return (await toEnglishInstruction(config.geminiKey, clean, kind ? { kind } : {})).instruction;
+  // FLUX mostly ignores Vietnamese: sending it untranslated costs money and returns the wrong picture.
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    spendGemini(id);
+    const { instruction, translated } = await toEnglishInstruction(config.geminiKey, clean, kind ? { kind } : {});
+    if (translated) return instruction;
+  }
+  throw httpError(503, 'Gemini đang quá tải nên chưa dịch được yêu cầu sang tiếng Anh. Chưa tốn phí, hãy thử lại sau ít phút hoặc viết bằng tiếng Anh.');
 }
 
 function failIfNot(result) {
@@ -161,8 +164,11 @@ async function runTool(id, tool, image, options = {}) {
       const small = await decodeImage(image.dataUri, Math.floor(2048 / factor));
       return cloud(ESTIMATE.upscale, `upscale x${factor}`, () => runware().upscale(small.dataUri, factor), `Runware upscale ×${factor}`);
     }
-    case 'enhance':
-      return sharpResult('Sharp: tăng nét và tương phản (cơ bản)', () => imageProcessor.enhance(image.png, 'clarity'));
+    case 'enhance': {
+      const strength = ['light', 'strong'].includes(options.strength) ? options.strength : 'normal';
+      const label = { light: 'nhẹ', normal: 'cơ bản', strong: 'mạnh' }[strength];
+      return sharpResult(`Sharp: tăng nét và tương phản (${label})`, () => imageProcessor.enhance(image.png, 'clarity', strength));
+    }
     case 'fluxEdit':
       return fluxEdit(id, image, options.regions, options.instruction);
     case 'inpaint':
@@ -290,104 +296,6 @@ async function apiBatch(req, res, id) {
   sendJson(res, 200, { zip: `data:application/zip;base64,${zip.toString('base64')}`, fileName: 'batch-nen-anh.zip', manifest, usage: usageView(id) });
 }
 
-// ---------- Copilot ----------
-const STEP_LABELS = { removeBackground: 'Tách nền (Runware BiRefNet)', upscale: 'Phóng to', generate: 'Sinh ảnh mới (FLUX.1 schnell)', caption: 'Mô tả ảnh' };
-const RECOLOR_TARGETS = { clothes: 'clothes', hair: 'hair', shirt: 'shirt', car: 'car', wall: 'wall', sky: 'sky', background: 'background' };
-
-/** Map the extension's rule plan onto tools the web demo can run. */
-function webPlan(text, hasImage) {
-  const plan = RulePlanner.plan(text, hasImage ? { currentImageId: 'web' } : {});
-  const steps = [];
-  const unsupported = [];
-  for (const step of plan.steps) {
-    if (step.toolName === 'image.remove_background') steps.push({ tool: 'removeBackground', options: {} });
-    else if (step.toolName === 'upscale_image') steps.push({ tool: 'upscale', options: { factor: step.args.factor === 4 ? 4 : 2 } });
-    else if (step.toolName === 'image.generate') steps.push({ tool: 'generate', options: { prompt: step.args.prompt, width: step.args.width, height: step.args.height } });
-    else if (step.toolName === 'image.analyze') steps.push({ tool: 'caption', options: {} });
-    else unsupported.push(step);
-  }
-  return { plan, steps, unsupported };
-}
-const stepEstimate = step => ESTIMATE[step.tool] || 0.005;
-const describeStep = step => `${STEP_LABELS[step.tool] || step.tool}${step.tool === 'upscale' ? ` ×${step.options.factor}` : ''}${step.tool === 'generate' ? `: "${step.options.prompt}"` : ''}`;
-
-async function proposeObjectEdit(id, image, intent, text) {
-  spendGemini(id);
-  const found = await detectRegions(config.geminiKey, image.png, 'image/png', intent.object);
-  const instruction = intent.mode === 'remove' ? '' : await english(id, text);
-  return { type: 'regions', intent, regions: found.regions, instruction, latencyMs: found.latencyMs };
-}
-
-async function apiCopilot(req, res, id) {
-  const body = await readJson(req, 15 * MB);
-  const text = String(body.text || '').trim().slice(0, 400);
-  if (!text) throw httpError(400, 'Hãy nhập yêu cầu.');
-  const image = body.image ? await decodeImage(body.image) : null;
-
-  const intent = parseObjectEditIntent(text);
-  if (intent && image) { sendJson(res, 200, { ...(await proposeObjectEdit(id, image, intent, text)), usage: usageView(id) }); return; }
-
-  const { plan, steps, unsupported } = webPlan(text, Boolean(image));
-  const recolor = unsupported.find(step => step.toolName === 'image.recolor');
-  if (recolor && image) {
-    // Local ONNX recolor is not on the web: find the object with Gemini and edit it with FLUX instead.
-    const object = RECOLOR_TARGETS[recolor.args.target] || String(recolor.args.target || 'object');
-    sendJson(res, 200, { ...(await proposeObjectEdit(id, image, { mode: 'edit', object, instruction: text }, text)), note: 'Đổi màu chạy bằng FLUX.3 trên web.', usage: usageView(id) });
-    return;
-  }
-  if (steps.length) {
-    const needsImage = steps.some(step => step.tool !== 'generate');
-    if (needsImage && !image) { sendJson(res, 200, { type: 'chat', message: 'Hãy mở hoặc sinh một ảnh trước, rồi gửi lại yêu cầu này.', usage: usageView(id) }); return; }
-    sendJson(res, 200, {
-      type: 'plan', summary: plan.summary,
-      steps: steps.map(step => ({ ...step, label: describeStep(step), estimateUsd: stepEstimate(step) })),
-      totalEstimateUsd: Number(steps.reduce((sum, step) => sum + stepEstimate(step), 0).toFixed(4)),
-      skipped: unsupported.map(step => step.toolName), usage: usageView(id)
-    });
-    return;
-  }
-  if (unsupported.some(step => step.toolName === 'image.inpaint')) {
-    sendJson(res, 200, { type: 'chat', message: 'Hãy khoanh vùng cần sửa trên ảnh ở tab Chỉnh sửa (FLUX.3 hoặc Inpaint), hoặc gõ rõ đối tượng, ví dụ "xoá cái đèn".', usage: usageView(id) });
-    return;
-  }
-  sendJson(res, 200, { type: 'chat', message: chatReply(plan), usage: usageView(id) });
-}
-
-function chatReply(plan) {
-  if (/không hợp lệ|vi phạm/.test(plan.summary)) return 'Mình không thực hiện yêu cầu này. Mình chỉ giúp sinh và chỉnh sửa ảnh.';
-  return 'Mình có thể: sinh ảnh ("tạo ảnh con mèo phi hành gia"), tách nền, phóng to 2x/4x, mô tả ảnh, '
-    + 'hoặc sửa/xoá/di chuyển một đối tượng ("xoá cái đèn", "đổi chiếc ghế sang màu vàng", "di chuyển cái cốc sang phải").';
-}
-
-/** Re-plan on the server (never trust steps from the browser), then run the steps in order. */
-async function apiCopilotRun(req, res, id) {
-  const body = await readJson(req, 15 * MB);
-  const text = String(body.text || '').trim().slice(0, 400);
-  let image = body.image ? await decodeImage(body.image) : null;
-  const { steps } = webPlan(text, Boolean(image));
-  if (!steps.length) throw httpError(400, 'Không có bước nào để chạy.');
-  const source = image ? image.dataUri : null;
-  const done = [];
-  let caption = '';
-  let total = 0;
-  for (const step of steps) {
-    if (step.tool === 'generate') {
-      const result = await generateImages(id, { prompt: step.options.prompt, width: step.options.width, height: step.options.height, count: 1 });
-      image = await decodeImage(result.images[0].image);
-      total += result.images[0].costUsd;
-      done.push({ label: describeStep(step), costUsd: result.images[0].costUsd });
-      continue;
-    }
-    if (!image) throw httpError(400, 'Cần có ảnh trước.');
-    const result = await runTool(id, step.tool, image, step.options);
-    total += result.costUsd || 0;
-    done.push({ label: describeStep(step), costUsd: result.costUsd || 0 });
-    if (result.text) caption = result.text;
-    if (result.image) image = await decodeImage(result.image, 2048);
-  }
-  sendJson(res, 200, { image: image ? image.dataUri : null, source, caption, steps: done, costUsd: Number(total.toFixed(4)), usage: usageView(id) });
-}
-
 module.exports = {
   routes: {
     '/api/generate': apiGenerate,
@@ -397,10 +305,10 @@ module.exports = {
     '/api/icons': apiIcons,
     '/api/ocr': apiOcr,
     '/api/code': apiCode,
-    '/api/batch': apiBatch,
-    '/api/copilot': apiCopilot,
-    '/api/copilot/run': apiCopilotRun
+    '/api/batch': apiBatch
   },
+  // Shared with the Copilot routes (lib/copilot.cjs).
+  runTool, generateImages, english, ESTIMATE, MB,
   // Kept for the older single-purpose route used by the first web demo.
   legacyEdit: async (req, res, id) => {
     const body = await readJson(req, 15 * MB);

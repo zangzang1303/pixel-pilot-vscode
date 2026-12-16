@@ -1,0 +1,177 @@
+{
+ "margin_grid": 20,
+ "flux": [
+  {
+   "case": "01-doi-mau",
+   "outside_area_pct": 81.0,
+   "mae_inside": 16.39,
+   "mae_outside": 7.23,
+   "psnr_outside_db": 26.36,
+   "ssim_outside": 0.8753,
+   "ssim_inside": 0.8021,
+   "changed_outside_pct": 5.19
+  },
+  {
+   "case": "02-doi-chat-lieu",
+   "outside_area_pct": 88.6,
+   "mae_inside": 47.72,
+   "mae_outside": 5.84,
+   "psnr_outside_db": 29.78,
+   "ssim_outside": 0.9431,
+   "ssim_inside": 0.6115,
+   "changed_outside_pct": 1.6
+  },
+  {
+   "case": "03-nhieu-doi-tuong",
+   "outside_area_pct": 71.1,
+   "mae_inside": 31.67,
+   "mae_outside": 5.95,
+   "psnr_outside_db": 29.17,
+   "ssim_outside": 0.9321,
+   "ssim_inside": 0.7195,
+   "changed_outside_pct": 2.37
+  },
+  {
+   "case": "04-di-chuyen",
+   "outside_area_pct": 96.4,
+   "mae_inside": 20.09,
+   "mae_outside": 5.06,
+   "psnr_outside_db": 30.1,
+   "ssim_outside": 0.93,
+   "ssim_inside": 0.6276,
+   "changed_outside_pct": 1.79
+  },
+  {
+   "case": "05-xoa",
+   "outside_area_pct": 84.2,
+   "mae_inside": 16.63,
+   "mae_outside": 5.49,
+   "psnr_outside_db": 29.43,
+   "ssim_outside": 0.9224,
+   "ssim_inside": 0.8098,
+   "changed_outside_pct": 2.25
+  },
+  {
+   "case": "06-ket-hop-3-che-do",
+   "outside_area_pct": 67.5,
+   "mae_inside": 47.96,
+   "mae_outside": 6.14,
+   "psnr_outside_db": 28.94,
+   "ssim_outside": 0.9309,
+   "ssim_inside": 0.5325,
+   "changed_outside_pct": 2.37
+  },
+  {
+   "case": "07-trang-phuc-anh-doc",
+   "outside_area_pct": 76.9,
+   "mae_inside": 60.05,
+   "mae_outside": 3.77,
+   "psnr_outside_db": 33.77,
+   "ssim_outside": 0.962,
+   "ssim_inside": 0.3694,
+   "changed_outside_pct": 0.18
+  },
+  {
+   "case": "08-sat-mep-anh-4k",
+   "outside_area_pct": 79.1,
+   "mae_inside": 28.77,
+   "mae_outside": 9.76,
+   "psnr_outside_db": 23.9,
+   "ssim_outside": 0.7607,
+   "ssim_inside": 0.6825,
+   "changed_outside_pct": 7.45
+  }
+ ],
+ "alpha": [
+  {
+   "id": "TC1",
+   "size": [
+    452,
+    678
+   ],
+   "firefly_size": [
+    452,
+    678
+   ],
+   "firefly_resized": false,
+   "soft_firefly": 22.53,
+   "soft_birefnet": 78.07,
+   "mid_firefly": 10.81,
+   "mid_birefnet": 9.95,
+   "near_opaque_birefnet": 60.56,
+   "iou": 0.9707
+  },
+  {
+   "id": "TC2",
+   "size": [
+    2048,
+    1639
+   ],
+   "firefly_size": [
+    2048,
+    1639
+   ],
+   "firefly_resized": false,
+   "soft_firefly": 4.54,
+   "soft_birefnet": 20.8,
+   "mid_firefly": 2.4,
+   "mid_birefnet": 4.07,
+   "near_opaque_birefnet": 14.26,
+   "iou": 0.8413
+  },
+  {
+   "id": "TC3",
+   "size": [
+    730,
+    485
+   ],
+   "firefly_size": [
+    730,
+    485
+   ],
+   "firefly_resized": false,
+   "soft_firefly": 2.14,
+   "soft_birefnet": 35.29,
+   "mid_firefly": 0.68,
+   "mid_birefnet": 25.82,
+   "near_opaque_birefnet": 3.86,
+   "iou": 0.6116
+  },
+  {
+   "id": "TC4",
+   "size": [
+    768,
+    1152
+   ],
+   "firefly_size": [
+    768,
+    1152
+   ],
+   "firefly_resized": false,
+   "soft_firefly": 1.22,
+   "soft_birefnet": 12.35,
+   "mid_firefly": 0.47,
+   "mid_birefnet": 0.55,
+   "near_opaque_birefnet": 11.49,
+   "iou": 0.9967
+  },
+  {
+   "id": "TC5",
+   "size": [
+    500,
+    333
+   ],
+   "firefly_size": [
+    500,
+    333
+   ],
+   "firefly_resized": false,
+   "soft_firefly": 15.42,
+   "soft_birefnet": 39.47,
+   "mid_firefly": 8.37,
+   "mid_birefnet": 12.57,
+   "near_opaque_birefnet": 16.07,
+   "iou": 0.783
+  }
+ ]
+}

@@ -1,5 +1,5 @@
 import { COLOR_OPTIONS, recolorResult, ruleReply } from './rules';
-import { objectEditSummary, planSummary, stepLabel } from './state';
+import { objectEditSummary, planSummary, recolorTargetLabel, stepLabel } from './state';
 import {
   CANCEL, clean, COMMAND_VERB, CONTINUE, findColor, findStyle, fold, originalSlice, PRONOUN, REGION_REF, REPEAT, STRONGER, UNDO, WEAKER,
   wordCount
@@ -116,7 +116,7 @@ function intensify(action: DialogAction, stronger: boolean): DialogResult {
     else if (step.tool === 'generate' || step.tool === 'replaceBackground') {
       next.args.prompt = `${String(step.args.prompt).replace(/,\s*(?:more vivid|softer)[^,]*$/u, '')}, ${stronger ? 'more vivid, dramatic lighting' : 'softer, more subtle tones'}`.slice(0, 300);
     } else if (step.tool === 'recolor') {
-      const request: ObjectEditRequest = { mode: 'edit', object: String(step.args.target), instruction: `màu ${step.args.color} ${stronger ? 'đậm hơn' : 'nhạt hơn'}` };
+      const request: ObjectEditRequest = { mode: 'edit', object: recolorTargetLabel(step.args.target), instruction: `đổi ${recolorTargetLabel(step.args.target)} sang màu ${step.args.color} ${stronger ? 'đậm hơn' : 'nhạt hơn'}` };
       return objectEdit(request, prefix);
     } else if (['removeBackground', 'caption', 'vectorize'].includes(step.tool)) {
       return { type: 'chat', text: `"${stepLabel(step)}" không có mức độ để chỉnh. Bạn muốn làm gì khác trên ảnh?` };
@@ -142,6 +142,8 @@ export function resolveContext(state: DialogState, text: string, hasImage: boole
     // Not an answer to the question: treat it as a new request.
   }
 
+  if (!state.pending && CANCEL.test(folded)) return { result: { type: 'chat', text: 'Ok, mình dừng ở đây. Nếu muốn quay lại ảnh trước đó, hãy nhắn "hoàn tác".' } };
+
   if (UNDO.test(folded)) return { result: { type: 'undo' }, dropPending: true };
 
   if (REPEAT.test(folded)) {
@@ -165,6 +167,15 @@ export function resolveContext(state: DialogState, text: string, hasImage: boole
     const request = { ...state.lastAction.request, object: ids.length ? '' : object, regionIds: ids.length ? ids : undefined };
     if (request.instruction) request.instruction = request.instruction.replace(state.lastAction.request.object, object);
     return { result: objectEdit(request), dropPending: true };
+  }
+
+  // "à nhầm, ý mình là cái cốc": same request, other object. Frequent enough to not depend on Gemini.
+  const correction = /^(?:a |u |oi |khong |no )?(?:nham(?: roi)?|y (?:minh|toi|em) la|i mean(?:t)?|sorry)[\s,.]+(?:(?:y )?(?:minh|toi|em) (?:noi|muon noi)? ?(?:la )?|y (?:minh|toi|em) la |i mean(?:t)? )?(.+?)\s*[.!]*$/.exec(folded);
+  if (correction && state.lastAction?.kind === 'objectEdit' && state.lastAction.request.object
+    && wordCount(correction[1]) <= 4 && !COMMAND_VERB.test(correction[1]) && !regionIdsIn(correction[1], state).length && !findColor(correction[1])) {
+    const object = originalSlice(source, correction[1]);
+    const previous = state.lastAction.request;
+    return { result: objectEdit({ ...previous, object, regionIds: undefined, instruction: previous.instruction.replace(previous.object, object) }), dropPending: true };
   }
 
   // Regions: "@vùng 1 thành chậu cây", "xoá vùng 2", "đổi vùng 1 sang màu đỏ".

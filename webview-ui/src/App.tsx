@@ -10,8 +10,8 @@ import {
 } from './components/SettingsSidebar';
 import { PromptInput } from './components/PromptInput';
 import { Canvas } from './components/Canvas';
-import type { FluxProposal } from './components/FluxRegionEditor';
-import { CopilotChat } from './components/CopilotChat';
+import type { FluxProposal, RegionDraft } from './components/FluxRegionEditor';
+import { CopilotChat, type CopilotContext, type CopilotSource } from './components/CopilotChat';
 import { ConfirmationDialog, ConfirmationDetails } from './components/copilot/ConfirmationDialog';
 import { CompareView } from './components/copilot/CompareView';
 import { vscode } from './utils/vscode';
@@ -26,6 +26,10 @@ interface ChatMessage {
   operation?: string;
   outputImageUri?: string;
   suggestions?: Array<{ label: string; reason: string }>;
+  resumePlanId?: string;
+  options?: Array<{ label: string; value: string }>;
+  source?: CopilotSource;
+  note?: string;
 }
 
 interface ToastState {
@@ -149,6 +153,9 @@ export const App: React.FC = () => {
   const [fluxExternalBlocked, setFluxExternalBlocked] = useState(false);
   const [inpaintFallbackSignal, setInpaintFallbackSignal] = useState(0);
   const [fluxProposal, setFluxProposal] = useState<FluxProposal | null>(null);
+  // The Canvas unmounts when the tab changes, so the drawn regions live here too.
+  const [regionDraft, setRegionDraft] = useState<RegionDraft | null>(null);
+  const [copilotContext, setCopilotContext] = useState<CopilotContext | null>(null);
   const [confirmation, setConfirmation] = useState<ConfirmationState | null>(null);
   const [previewState, setPreviewState] = useState<{
     previewUrl: string;
@@ -192,6 +199,10 @@ export const App: React.FC = () => {
               query: String(message.query || ''), latencyMs: typeof message.latencyMs === 'number' ? message.latencyMs : undefined });
             setActiveTab('edit');
           }
+          break;
+        case 'fluxProposalCleared':
+          setFluxProposal({ nonce: Date.now(), regions: [], instruction: '', query: '' });
+          setRegionDraft(null);
           break;
         case 'apiKeyStatus':
           setHasApiKey(Boolean(message.hasApiKey));
@@ -506,8 +517,12 @@ export const App: React.FC = () => {
             operation: item.operation,
             outputImageUri: item.outputImageUri,
             suggestions: item.suggestions,
-            resumePlanId: item.resumePlanId
+            resumePlanId: item.resumePlanId,
+            options: item.options,
+            source: item.source,
+            note: item.note
           })));
+          setCopilotContext(message.session?.copilotContext || null);
           setCurrentImageUrl(message.currentImage || null);
           setSavedPath(vscode.isBrowserDemo() ? undefined : message.savedPath || undefined);
           break;
@@ -609,6 +624,9 @@ export const App: React.FC = () => {
     });
   };
 
+  /** Boxes drawn on the image that is open now; boxes of an older image are ignored. */
+  const activeRegions = regionDraft && regionDraft.imageUrl === currentImageUrl ? regionDraft.regions.filter(region => region.sourceBox) : [];
+
   // Send Copilot Chat Message
   const handleSendMessage = (text: string) => {
     const requestId = `chat-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
@@ -617,7 +635,7 @@ export const App: React.FC = () => {
 
     vscode.postMessage({
       command: 'copilotRequest',
-      request: { version: 2, requestId, command: 'chat', text, sessionId: activeSessionId || undefined }
+      request: { version: 2, requestId, command: 'chat', text, sessionId: activeSessionId || undefined, regions: activeRegions }
     });
   };
 
@@ -678,6 +696,8 @@ export const App: React.FC = () => {
       inpaintFallbackSignal={inpaintFallbackSignal}
       fluxProposal={fluxProposal}
       onFluxProposalLoaded={() => setFluxProposal(null)}
+      regionDraft={regionDraft}
+      onRegionDraftChange={setRegionDraft}
     />
   );
 
@@ -764,6 +784,8 @@ export const App: React.FC = () => {
               onNavigate={setActiveTab}
               hasApiKey={hasApiKey}
               llmStatus={llmStatus}
+              context={copilotContext}
+              regions={activeRegions.map(({ id, description }) => ({ id, description }))}
               onConfigureApiKey={() => vscode.postMessage({ command: 'openApiKeyPrompt' })}
               onCancelRun={(requestId) =>
                 vscode.postMessage({

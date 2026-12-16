@@ -122,7 +122,7 @@ Nếu thiếu thời gian, cắt theo thứ tự: G5 → D4 preview → D6 → C
 | E3 Thống nhất preview | Xong sau bàn giao | Các công cụ tạo ảnh của tab Chỉnh sửa stage kết quả trong `PreviewService`, mở `CompareView`, rồi mới lưu file và node DAG khi bấm Áp dụng; SVG dùng PNG để so sánh |
 | E6 Bộ 10 ảnh | **Một phần** | `benchmark/flux-klein/` có 8 case chạy live, chưa phải bộ nghiệm thu. Bộ chấm yêu cầu khai báo đủ nhóm task/provider/model, kiểm tra hash ảnh và hai phiếu chấm độc lập; hiện chưa có bộ 60 ảnh được phép dùng, đầu ra tương ứng và người chấm |
 | D1–D6 | Xong | Tab Dev Tools mới: nén có so sánh dung lượng, icon Web/Android/iOS (+ thẻ head), OCR mở editor, Image→Code 4 framework, batch thư mục. Test `test/devTools.test.cjs` |
-| C1 | Xong | Header chat có badge Gemini / Agent cơ bản kèm tooltip hướng dẫn thêm key |
+| C1 | Xong (16/12) | Câu rõ ràng chạy bằng luật; câu khó hỏi Gemini nếu có key và người dùng cho phép, nếu không thì trả lời ở chế độ cơ bản. Mỗi câu trả lời ghi nguồn (Luật / Ngữ cảnh / Gemini / Chế độ cơ bản). Copilot nhớ nhiều lượt và biết hỏi lại; xem [nghiên cứu và kết quả đo](NGHIEN_CUU_COPILOT_VA_UI.md) |
 | C2 | Xong | Ô "Tự tìm vùng" trên Canvas, cộng thêm luồng chat: "xoá cái đèn" / "đổi chiếc ghế sang màu vàng" → Gemini khoanh vùng → đề xuất hiện trên Canvas để duyệt rồi mới chạy Klein. Recolor tóc/áo vẫn đi tool local; câu đối kháng và câu chỉ "cái này" không bị bắt |
 | C3 | Xong | Chip gợi ý theo trạng thái (có/không có ảnh); chip mẫu chỉ điền vào ô nhập |
 | C4 | Giữ như cũ | Đã có ToolRunCard / ConfirmationDialog |

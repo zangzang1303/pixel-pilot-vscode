@@ -1,5 +1,5 @@
 export * from './types';
-export { newDialogState, withContext, setCaption, forgetContext, sanitizeRegions, sanitizeStep, stepLabel, planSummary, objectEditSummary } from './state';
+export { newDialogState, withContext, setCaption, forgetContext, sanitizeRegions, sanitizeStep, stepLabel, planSummary, objectEditSummary, recolorTargetLabel } from './state';
 export { respond, helpOptions } from './dialogEngine';
 export type { RespondOptions } from './dialogEngine';
 export { resolveContext } from './contextResolver';

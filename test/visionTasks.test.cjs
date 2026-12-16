@@ -32,3 +32,9 @@ test('web demo zip writer produces a readable stored archive', () => {
   assert.equal(zip.readUInt16LE(end + 10), 2);
   assert.ok(zip.includes(Buffer.from('thư mục/b.bin', 'utf8')));
 });
+
+test('plain HTML + CSS code generation never asks for Tailwind', () => {
+  assert.doesNotMatch(buildCodeGenPrompt('html-css'), /use modern tailwind/i);
+  assert.match(buildCodeGenPrompt('html-css'), /plain CSS/);
+  assert.match(buildCodeGenPrompt('react-tailwind'), /use modern tailwind/i);
+});

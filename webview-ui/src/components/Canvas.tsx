@@ -16,7 +16,7 @@ import {
   Save
 } from 'lucide-react';
 import {
-  FluxRegionOverlay, FluxRegionToolbar, FluxUiRegion, FluxDrawTarget, newFluxRegion, fluxRegionsPayload, fluxRegionsProblem,
+  FluxRegionOverlay, FluxRegionToolbar, FluxUiRegion, FluxDrawTarget, RegionDraft, newFluxRegion, fluxRegionsPayload, fluxRegionsProblem,
   mergeDetectedRegions, FluxProposal
 } from './FluxRegionEditor';
 import { vscode } from '../utils/vscode';
@@ -40,6 +40,9 @@ interface CanvasProps {
   /** Regions proposed by Copilot (Gemini detection); a new nonce loads them. */
   fluxProposal?: FluxProposal | null;
   onFluxProposalLoaded?: () => void;
+  /** Regions drawn earlier on this image, restored after the Canvas was unmounted by a tab change. */
+  regionDraft?: RegionDraft | null;
+  onRegionDraftChange?: (draft: RegionDraft) => void;
 }
 
 export const Canvas: React.FC<CanvasProps> = ({
@@ -57,7 +60,9 @@ export const Canvas: React.FC<CanvasProps> = ({
   fluxExternalBlocked = false,
   inpaintFallbackSignal = 0,
   fluxProposal = null,
-  onFluxProposalLoaded
+  onFluxProposalLoaded,
+  regionDraft = null,
+  onRegionDraftChange
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -68,10 +73,11 @@ export const Canvas: React.FC<CanvasProps> = ({
   const [brushSize, setBrushSize] = useState<number>(24);
   const [isDrawing, setIsDrawing] = useState<boolean>(false);
   const [hasMask, setHasMask] = useState<boolean>(false);
-  const [boxMode, setBoxMode] = useState(false);
-  const [regions, setRegions] = useState<FluxUiRegion[]>([]);
+  const [restored] = useState(() => (regionDraft && regionDraft.imageUrl === imageUrl ? regionDraft : null));
+  const [boxMode, setBoxMode] = useState(Boolean(restored?.regions.length));
+  const [regions, setRegions] = useState<FluxUiRegion[]>(restored?.regions || []);
   const [drawTarget, setDrawTarget] = useState<FluxDrawTarget | null>(null);
-  const [boxInstruction, setBoxInstruction] = useState('');
+  const [boxInstruction, setBoxInstruction] = useState(restored?.instruction || '');
   const loadedImageUrlRef = useRef<string | null>(null);
   const [detecting, setDetecting] = useState(false);
   const [detectStatus, setDetectStatus] = useState('');
@@ -106,10 +112,24 @@ export const Canvas: React.FC<CanvasProps> = ({
     return () => window.removeEventListener('message', onMessage);
   }, []);
 
+  useEffect(() => {
+    if (imageUrl) onRegionDraftChange?.({ imageUrl, regions, instruction: boxInstruction });
+  }, [regions, boxInstruction]);
+
   const lastProposal = useRef<number | null>(null);
   useEffect(() => {
     if (!fluxProposal || fluxProposal.nonce === lastProposal.current) return;
     lastProposal.current = fluxProposal.nonce;
+    if (fluxProposal.regions.length === 0) {
+      // Copilot dropped a proposal that was never run.
+      setBoxMode(false);
+      setRegions([]);
+      setDrawTarget(null);
+      setBoxInstruction('');
+      setDetectStatus('');
+      onFluxProposalLoaded?.();
+      return;
+    }
     setBrushMode('none');
     setBoxMode(true);
     setRegions(fluxProposal.regions.slice(0, 5));

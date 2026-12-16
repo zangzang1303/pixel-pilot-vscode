@@ -1,8 +1,8 @@
 import { resolveContext } from './contextResolver';
 import { GeminiPlannerOptions, planWithGemini } from './geminiPlanner';
 import { needsImage, recolorResult, ruleReply, RuleOutcome } from './rules';
-import { actionFromResult, pushTurn, resultSummary } from './state';
-import { clean, isUnsafe, PRONOUN, fold, GREETING } from './text';
+import { actionFromResult, pushTurn, recolorTargetLabel, resultSummary } from './state';
+import { clean, isUnsafe, PRONOUN, fold, GREETING, wordCount } from './text';
 import { ClarifyOption, DialogReply, DialogResult, DialogSource, DialogState, MAX_TEXT, PendingClarification } from './types';
 
 export interface RespondOptions {
@@ -10,7 +10,7 @@ export interface RespondOptions {
   /** Present when the host may call Gemini this turn (key set, online, quota left). */
   gemini?: GeminiPlannerOptions;
   /** Called right before a Gemini request, e.g. to spend quota; throwing skips Gemini. */
-  beforeGemini?: () => void;
+  beforeGemini?: () => void | Promise<void>;
   /** 'model' sends every safe turn to Gemini (used by the eval to measure a model on its own). */
   mode?: 'hybrid' | 'model';
 }
@@ -67,7 +67,7 @@ function finish(state: DialogState, text: string, result: DialogResult, source: 
   if (finalResult.type === 'objectEdit' && finalResult.request.object) next.focusObject = finalResult.request.object;
   if (finalResult.type === 'plan') {
     const recolor = finalResult.steps.find(step => step.tool === 'recolor');
-    if (recolor?.args.target) next.focusObject = recolor.args.target;
+    if (recolor?.args.target) next.focusObject = recolorTargetLabel(recolor.args.target);
   }
   return { result: finalResult, state: next, source, note };
 }
@@ -84,7 +84,7 @@ export async function respond(state: DialogState, rawText: string, options: Resp
 
   if (options.mode === 'model' && options.gemini?.apiKey) {
     try {
-      options.beforeGemini?.();
+      await options.beforeGemini?.();
       const { result } = await planWithGemini(state, text, hasImage, options.gemini);
       return finish(state, text, result, 'gemini', pendingFromClarify(result), hasImage);
     } catch {
@@ -107,27 +107,32 @@ export async function respond(state: DialogState, rawText: string, options: Resp
   const rules: RuleOutcome | null = ruleReply(message, working, hasImage);
   if (rules?.confident) return finish(working, text, rules.result, rules.result.type === 'clarify' ? 'rules' : (context.rewritten ? 'context' : 'rules'), rules.pending, hasImage);
 
+  // "xoá nó đi" with nothing in focus: our own question remembers the unfinished request, a question
+  // worded by the model would not, so the answer "cái đèn" would lose the "xoá".
+  if (PRONOUN.test(text) && !working.focusObject && (wordCount(text) <= 5 || !options.gemini?.apiKey)) {
+    const regionOptions = working.regions.map(region => ({ label: `Vùng ${region.id.slice(1)}${region.label ? `: ${region.label}` : ''}`, value: `vùng ${region.id.slice(1)}` }));
+    const question = 'Bạn đang nói tới vật nào? Gõ tên vật (ví dụ "cái đèn") hoặc chọn vùng đã khoanh.';
+    const result: DialogResult = { type: 'clarify', question, options: regionOptions, allowFree: true };
+    const pending: PendingClarification = { draft: { kind: 'reference', text }, missing: 'object', question, options: regionOptions };
+    return finish(working, text, result, 'rules', pending, hasImage);
+  }
+
   let note: string | undefined;
   if (options.gemini?.apiKey && !GREETING.test(fold(message))) {
     try {
-      options.beforeGemini?.();
+      await options.beforeGemini?.();
       const { result } = await planWithGemini(working, message, hasImage, options.gemini);
       return finish(working, text, result, 'gemini', pendingFromClarify(result), hasImage);
     } catch (error) {
-      note = /429|quota|lượt/i.test(String((error as Error)?.message)) ? 'Hết lượt Gemini, Copilot đang dùng chế độ cơ bản.' : 'Gemini chưa phản hồi được, Copilot dùng chế độ cơ bản.';
+      const reason = String((error as Error)?.message);
+      note = /not approved/i.test(reason) ? 'Bạn chưa cho phép gửi tới Gemini, Copilot dùng chế độ cơ bản.'
+        : /429|quota|lượt/i.test(reason) ? 'Hết lượt Gemini, Copilot đang dùng chế độ cơ bản.' : 'Gemini chưa phản hồi được, Copilot dùng chế độ cơ bản.';
     }
   }
 
   if (rules) return finish(working, text, rules.result, 'fallback', rules.pending, hasImage, note);
   if (GREETING.test(fold(text))) {
     return finish(working, text, { type: 'chat', text: `Chào bạn! ${helpText(hasImage).replace(/^Mình chưa chắc bạn muốn gì\. /, '')}`, options: helpOptions(hasImage) }, 'rules', undefined, hasImage);
-  }
-  if (PRONOUN.test(text) && !working.focusObject) {
-    const regionOptions = working.regions.map(region => ({ label: `Vùng ${region.id.slice(1)}${region.label ? `: ${region.label}` : ''}`, value: `vùng ${region.id.slice(1)}` }));
-    const question = 'Bạn đang nói tới vật nào? Gõ tên vật (ví dụ "cái đèn") hoặc chọn vùng đã khoanh.';
-    const result: DialogResult = { type: 'clarify', question, options: regionOptions, allowFree: true };
-    const pending: PendingClarification = { draft: { kind: 'reference', text }, missing: 'object', question, options: regionOptions };
-    return finish(working, text, result, 'fallback', pending, hasImage, note);
   }
   return finish(working, text, { type: 'chat', text: helpText(hasImage), options: helpOptions(hasImage) }, 'fallback', undefined, hasImage, note);
 }

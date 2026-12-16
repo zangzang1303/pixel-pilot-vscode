@@ -9,7 +9,6 @@ import { PreviewService, PendingPreview } from '../services/session/PreviewServi
 import { CanvasPreviewPayload, CanvasPreviewApplied, stageCanvasImagePreview } from '../services/session/CanvasPreviewStageService';
 import { GenerationCommitService, GenerationTarget } from '../services/session/GenerationCommitService';
 import { CanvasGenerationExecutor } from '../services/copilot/CanvasGenerationExecutor';
-import { ContextBuilder } from '../services/copilot/ContextBuilder';
 import { PriorityToolRunService } from '../services/copilot/PriorityToolRunService';
 import { PlannedPrioritySequenceService } from '../services/copilot/PlannedPrioritySequenceService';
 import { ExecutionEngine } from '../services/execution/ExecutionEngine';
@@ -27,7 +26,7 @@ import { ConfirmationBroker } from '../services/copilot/ConfirmationBroker';
 import { RunwareAdapter } from '../services/ai/RunwareAdapter';
 import { IntentRouter } from '../services/ai/IntentRouter';
 import { VisionAgentOrchestrator } from '../services/ai/VisionAgentOrchestrator';
-import { OperationType, AIResult, NodeMetrics } from '../services/session/types';
+import { OperationType, AIResult, ChatMessage, NodeMetrics } from '../services/session/types';
 import { SecretManager } from '../services/security/SecretManager';
 import { PolicyService } from '../services/security/PolicyService';
 import { AssetStorageService } from '../services/storage/AssetStorageService';
@@ -46,12 +45,13 @@ import { LocalChatService } from '../services/ai/LocalChatService';
 import { ImageAnalysisService } from '../services/ai/ImageAnalysisService';
 import sharp from 'sharp';
 import { decodeImageInput, imageMimeType, validateImageBuffer } from '../utils/imageData';
-import { parseRunRequest } from '../shared/protocol';
+import { CopilotRegionContext, parseRunRequest } from '../shared/protocol';
 import { FluxRegion, validateFluxBoxEditInput } from '../shared/tool-contracts';
 import { describeProviderError } from '../utils/providerErrors';
 import { compositeInsideMask, featherMask, opaqueMask, regionAlphaMask } from '../utils/regionMask';
 import { detectRegions, looksEnglish, toEnglishInstruction } from '../services/ai/RegionDetector';
-import { parseObjectEditIntent } from '../services/copilot/ObjectEditIntent';
+import { DialogState, ObjectEditRequest, respond, setCaption, withContext } from '../services/copilot/dialog';
+import { contextView, dialogStateFromMessages, forExtension, intentFromStep, proposalFromRegions } from '../services/copilot/dialogHost';
 import { buildIconSet, ICON_PLATFORMS, IconPlatform } from '../utils/iconPresets';
 import { compressionSummary } from '../utils/compressionSummary';
 
@@ -66,6 +66,9 @@ const CANCELABLE_CANVAS_ACTIONS = new Set([
   'vectorize', 'inpaint', 'fluxBoxEdit'
 ]);
 
+/** Copilot operations the shared dialog core does not know; they run straight from the host rules. */
+const HOST_ONLY_OPERATIONS = new Set<OperationType>(['canny', 'lineart', 'preprocess', 'mask', 'extend']);
+
 export class PixelPilotViewProvider implements vscode.WebviewViewProvider {
   public static readonly viewType = 'pixelPilot.sidebarView';
   private _view?: vscode.WebviewView;
@@ -75,7 +78,8 @@ export class PixelPilotViewProvider implements vscode.WebviewViewProvider {
   private canvasCommit: CanvasActionCommitService;
   private generationCommit: GenerationCommitService;
   private generationExecutor: CanvasGenerationExecutor;
-  private contextBuilder = new ContextBuilder();
+  /** Copilot memory per chat session. `proposalNodeId` marks regions proposed but not run yet. */
+  private readonly dialogs = new Map<string, { state: DialogState; proposalNodeId?: string }>();
   private copilotOrchestrator: CopilotOrchestrator;
   private priorityTools: PriorityToolRunService;
   private plannedPrioritySequence: PlannedPrioritySequenceService;
@@ -1156,7 +1160,7 @@ export class PixelPilotViewProvider implements vscode.WebviewViewProvider {
             await this.webviewBridge.dispatch(request.requestId, async () => {
               this.runLifecycle.start(request.requestId);
               try {
-                await this.handleCopilotChat({ text: request.text, sessionId: request.sessionId, requestId: request.requestId });
+                await this.handleCopilotChat({ text: request.text, sessionId: request.sessionId, requestId: request.requestId, regions: request.regions });
               } finally {
                 this.runLifecycle.finish(request.requestId);
               }
@@ -1360,6 +1364,7 @@ export class PixelPilotViewProvider implements vscode.WebviewViewProvider {
       case 'deleteSession': {
         if (message.sessionId) {
           this.sessionManager.deleteSession(message.sessionId);
+          this.dialogs.delete(message.sessionId);
           if (!this.sessionManager.getActiveSession()) {
             this.sessionManager.createSession('', 'Phiên làm việc mới');
           }
@@ -1553,11 +1558,6 @@ export class PixelPilotViewProvider implements vscode.WebviewViewProvider {
         break;
       }
 
-      case 'submitPrompt': {
-        await this.handleCodexPrompt(message);
-        break;
-      }
-
       case 'runOperation': {
         await this.executeOperation(message);
         break;
@@ -1740,8 +1740,8 @@ export class PixelPilotViewProvider implements vscode.WebviewViewProvider {
     }
     this.broadcastSessionState();
 
-    const reply = (answer: string, resumePlanId?: string) => {
-      this.sessionManager.addMessage(sessionId, { sender: 'assistant', text: answer, nodeId: this.sessionManager.getSession(sessionId)?.currentNodeId || nodeId, replyType: 'chat', resumePlanId });
+    const reply = (answer: string, resumePlanId?: string, extra: Pick<ChatMessage, 'options' | 'source' | 'note'> = {}) => {
+      this.sessionManager.addMessage(sessionId, { sender: 'assistant', text: answer, nodeId: this.sessionManager.getSession(sessionId)?.currentNodeId || nodeId, replyType: 'chat', resumePlanId, ...extra });
       this.broadcastSessionState();
     };
 
@@ -1783,45 +1783,17 @@ export class PixelPilotViewProvider implements vscode.WebviewViewProvider {
         await this.runCopilotOperation(sessionId, image, chosen.intent.operation, chosen.intent, text, message.requestId, nodeId);
         return;
       }
-      // "xoá cái đèn", "đổi chiếc ghế sang màu vàng", "di chuyển cái ghế sang trái": Gemini finds the object and Copilot proposes
-      // FLUX.3 Klein regions on the Canvas. Nothing is sent to Runware until the user runs it there.
-      const parsedObjectEdit = sequentialSteps.length === 1 ? parseObjectEditIntent(text) : null;
-      // Existing local tools win (hair/clothes recolor is free and offline); only the mask-based
-      // inpaint intent is replaced, because finding the object beats asking the user to paint it.
-      const existingIntent = parsedObjectEdit ? this.getCopilotIntent(text, normalized) : null;
-      const objectEdit = parsedObjectEdit && (!existingIntent || existingIntent.operation === 'inpaint') ? parsedObjectEdit : null;
-      if (objectEdit && image) {
-        const apiKey = await this.geminiKeyForCloud();
-        if (!apiKey) {
-          reply(`Để tự khoanh “${objectEdit.object}”, mình cần Gemini API key (miễn phí ở Google AI Studio, thêm GEMINI_API_KEY vào .env). `
-            + 'Bạn cũng có thể mở tab **Chỉnh sửa**, bấm **FLUX.3 Box** (phím X) và tự kéo khung quanh đối tượng.');
-          return;
-        }
-        await this.policy.requireCloudConsent('Gemini', 'Tìm vùng đối tượng trong ảnh');
-        const decoded = decodeImageInput(suppliedImage || storedImage);
-        const detection = await detectRegions(apiKey, decoded.buffer, decoded.mimeType, objectEdit.object);
-        if (detection.regions.length === 0) {
-          reply(`Mình không tìm thấy “${objectEdit.object}” trong ảnh. Hãy thử gọi tên khác (ví dụ “cái đèn cây”), hoặc tự kéo khung bằng **FLUX.3 Box** trong tab Chỉnh sửa.`);
-          return;
-        }
-        const instruction = objectEdit.mode === 'edit'
-          ? (await toEnglishInstruction(apiKey, objectEdit.instruction)).instruction : '';
-        const regions = detection.regions.map((region, index) => ({
-          id: `r${index + 1}`, description: region.label, mode: objectEdit.mode, sourceBox: region.box
-        }));
-        this.postToWebview({ command: 'fluxProposal', regions, instruction, query: objectEdit.object, latencyMs: detection.latencyMs });
-        const action = objectEdit.mode === 'remove' ? 'Xoá' : objectEdit.mode === 'move' ? 'Di chuyển' : 'Sửa';
-        reply(`Đã khoanh **${regions.length} vùng** cho “${objectEdit.object}” (${regions.map(region => region.description).join(', ')}) trong ${(detection.latencyMs / 1000).toFixed(1)}s. `
-          + `Mình đã mở Canvas ở chế độ **${action}**. ${objectEdit.mode === 'move' ? 'Hãy kéo khung đích đến vị trí mới, ' : 'Hãy kiểm tra khung rồi '}bấm **Chỉnh bằng Runware** (FLUX.3 Klein, khoảng 10 giây, khoảng $0.004 với ảnh 1024px). `
-          + 'Ảnh chưa được gửi lên Runware cho tới khi bạn bấm.');
-        return;
-      }
-      if (sequentialSteps.length === 1 && /^(?:\/analyze|\/analyse)\b|phan tich|danh gia|nhan xet|nen (?:chinh|sua|lam) gi|can (?:chinh|sua) gi|goi y (?:chinh|sua)|tu van (?:chinh|sua)|anh nay (?:the nao|dep khong)|analy[sz]e (?:this |the )?image|what should i (?:edit|fix)/.test(normalized)) {
+      const dialog = this.dialogs.get(sessionId) || { state: dialogStateFromMessages(current.messages.slice(0, -1)) };
+      this.dialogs.set(sessionId, dialog);
+      const waiting = Boolean(dialog.state.pending);
+
+      if (!waiting && sequentialSteps.length === 1 && /^(?:\/analyze|\/analyse)\b|phan tich|danh gia|nhan xet|nen (?:chinh|sua|lam) gi|can (?:chinh|sua) gi|goi y (?:chinh|sua)|tu van (?:chinh|sua)|anh nay (?:the nao|dep khong)|analy[sz]e (?:this |the )?image|what should i (?:edit|fix)/.test(normalized)) {
         if (!image) {
           reply('Hãy mở một ảnh bằng nút “Mở ảnh”, rồi mình sẽ phân tích và đề xuất cách chỉnh sửa.');
           return;
         }
         const analysis = await ImageAnalysisService.analyze(image);
+        dialog.state = setCaption(dialog.state, analysis.caption || '');
         this.sessionManager.addMessage(sessionId, {
           sender: 'assistant', text: ImageAnalysisService.format(analysis),
           nodeId: current.currentNodeId, replyType: 'chat', suggestions: analysis.suggestions
@@ -1829,91 +1801,93 @@ export class PixelPilotViewProvider implements vscode.WebviewViewProvider {
         this.broadcastSessionState();
         return;
       }
-      let intent = this.getCopilotIntent(text, normalized);
-      if (sequentialSteps.length > 1) {
-        const intents = sequentialSteps.map((step) => this.getCopilotIntent(step, step.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd')));
-        if (intents.some((candidate) => !candidate)) {
+
+      // Slash commands and the Dev Tools operations only exist in VS Code, outside the shared dialog core.
+      const hostIntents = waiting ? [] : sequentialSteps.map(step => this.getCopilotIntent(step, step.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd')));
+      if (hostIntents.some(intent => intent && HOST_ONLY_OPERATIONS.has(intent.operation)) || (hostIntents[0] && text.startsWith('/'))) {
+        if (hostIntents.some(intent => !intent)) {
           reply('Mình chỉ có thể chạy nhiều bước khi mỗi bước là một lệnh chỉnh ảnh rõ ràng. Hãy tách rõ từng thao tác.');
           return;
         }
-        if (intents.some((candidate) => candidate.operation === 'caption' || candidate.operation === 'inpaint')) {
-          reply('Caption và Inpaint cần kết quả hoặc mask riêng, nên không thể nằm trong chuỗi tự động này. Hãy chạy chúng thành yêu cầu riêng.');
+        if (!image && hostIntents[0].operation !== 'generate') {
+          reply('Hãy mở một ảnh bằng nút “Mở ảnh”, rồi gửi lại yêu cầu chỉnh sửa.');
           return;
         }
-        if (!image && intents.some((candidate) => candidate.operation !== 'generate')) {
-          reply('Hãy mở một ảnh trước khi chạy chuỗi chỉnh sửa này.');
-          return;
-        }
-        if (intents.every((candidate) => candidate.operation === 'remove_background' || candidate.operation === 'recolor')) {
-          await this.runPlannedPrioritySequence(sessionId, nodeId, text, sequentialSteps.length, {
-            requestId: message.requestId, originMessageId: userMessage.id,
-            onPlanId: id => { pendingPlanId = id; }
-          });
-        } else {
-          await this.runSequentialCopilotPlan(sessionId, image, nodeId, intents as any[], text, message.requestId);
-        }
+        if (hostIntents.length === 1) await this.runCopilotOperation(sessionId, image, hostIntents[0].operation, hostIntents[0], text, message.requestId, nodeId);
+        else await this.runSequentialCopilotPlan(sessionId, image, nodeId, hostIntents, text, message.requestId);
         return;
       }
-      if (!intent) {
-        // 1. Try RulePlanner for structured single-step or multi-step edit intents
-        try {
-          const rulePlan = RulePlanner.plan(text, { currentImageId: image });
-          if (rulePlan.intent === 'clarify') {
-            reply(rulePlan.clarificationMessage || 'Hãy mô tả rõ thao tác bạn muốn thực hiện.');
+
+      const regions: CopilotRegionContext[] = image && Array.isArray(message.regions) ? message.regions : [];
+      const size = image ? await sharp(decodeImageInput(suppliedImage || storedImage).buffer).metadata() : undefined;
+      dialog.state = withContext(dialog.state, {
+        image: size ? { width: size.width, height: size.height } : undefined,
+        regions: regions.map(region => ({ id: region.id, label: region.description, mode: region.mode }))
+      });
+      const geminiKey = await this.geminiKeyForCloud();
+      const answer = await respond(dialog.state, text, {
+        hasImage: Boolean(image),
+        gemini: geminiKey ? { apiKey: geminiKey, timeoutMs: 12_000, signal: message.requestId ? this.runLifecycle.signal(message.requestId) : undefined } : undefined,
+        beforeGemini: () => this.policy.requireCloudConsent('Gemini', 'Hiểu yêu cầu trong chat (chỉ gửi chữ, không gửi ảnh)')
+      });
+      if (message.requestId) this.runLifecycle.throwIfCancelled(message.requestId);
+      dialog.state = answer.state;
+      const meta = { source: answer.source, note: answer.note };
+      const result = forExtension(answer.result);
+
+      switch (result.type) {
+        case 'undo': {
+          const node = this.sessionManager.getSession(sessionId)!.nodes[nodeId];
+          if (dialog.proposalNodeId === nodeId) {
+            dialog.proposalNodeId = undefined;
+            this.postToWebview({ command: 'fluxProposalCleared' });
+            reply('Đã bỏ đề xuất chưa chạy. Ảnh chưa thay đổi gì.', undefined, meta);
+          } else if (node?.parentId && this.sessionManager.getSession(sessionId)!.nodes[node.parentId]?.outputImageUri) {
+            const parent = this.sessionManager.rollbackToNode(sessionId, node.parentId);
+            reply(`Đã hoàn tác, quay về: **${parent.operationLabel}**. Bản vừa rồi vẫn còn trong lịch sử.`, undefined, meta);
+          } else reply('Đây là ảnh đầu tiên, không còn bước nào để hoàn tác.', undefined, meta);
+          return;
+        }
+        case 'clarify':
+          reply(result.question, undefined, { ...meta, options: result.options });
+          return;
+        case 'refuse':
+          reply(result.text, undefined, meta);
+          return;
+        case 'chat': {
+          // Rules could not answer a question about the picture: the local vision chat may.
+          if (answer.source === 'fallback' && image && /[?？]\s*$/.test(text)) {
+            const visualContext = ImageAnalysisService.context(await ImageAnalysisService.analyze(image));
+            let local: string | null = null;
+            try { local = await LocalChatService.reply(text, current.messages.slice(0, -1), visualContext); } catch (error) {
+              console.warn('[PixelPilot] Local image chat unavailable:', error);
+            }
+            reply(local || visualContext, undefined, meta);
             return;
           }
-          if (rulePlan.intent === 'edit' && rulePlan.steps.length > 0) {
-            const firstStep = rulePlan.steps[0];
-            if (firstStep.toolName === 'image.remove_background') {
-              intent = { operation: 'remove_background', label: 'Tách nền' };
-            } else if (firstStep.toolName === 'image.recolor') {
-              intent = {
-                operation: 'recolor',
-                label: 'Đổi màu',
-                colorTarget: firstStep.args.target,
-                targetColor: firstStep.args.color
-              };
-            } else if (firstStep.toolName === 'upscale_image') {
-              intent = { operation: 'upscale', factor: firstStep.args?.factor || 2, label: 'Phóng to ảnh' };
-            } else if (firstStep.toolName === 'image.generate') {
-              intent = { operation: 'generate', label: 'Sinh ảnh mới', promptText: firstStep.args?.prompt || text };
-            }
-          }
-        } catch {}
-      }
-
-      if (!intent) {
-        if (/^(?:xin\s+chao|chao|hello|hi|hey|good\s+morning|help|huong\s+dan|cach\s+dung)$/i.test(normalized) ||
-            /ban\s+(?:la\s+ai|lam\s+duoc\s+gi)|co\s+the\s+(?:lam|giup)\s+gi/.test(normalized)) {
-          reply('Mình là Pixel Pilot Copilot. Bạn có thể ra lệnh trực tiếp: “thêm nền hoàng hôn”, “tách nền”, “phóng to 2x”, “đổi áo sang đỏ”, “tăng nét ảnh”, “mở rộng ảnh”, “chuyển sang anime”, “xuất SVG”. Mình sẽ lập tức thực hiện và cập nhật ảnh kết quả ngay.');
+          reply(result.text, undefined, { ...meta, options: result.options });
           return;
         }
-
-        const isPureQuestion = /\?$/.test(normalized) && /(?:trong\s+anh|anh\s+(?:nay|do)\s+co\s+gi|nhin\s+thay\s+gi)/.test(normalized);
-        if (isPureQuestion && Boolean(image)) {
-          const visualContext = ImageAnalysisService.context(await ImageAnalysisService.analyze(image));
-          let answer: string | null = null;
-          try { answer = await LocalChatService.reply(text, current.messages.slice(0, -1), visualContext); } catch (error) {
-            console.warn('[PixelPilot] Local image chat unavailable:', error);
-          }
-          reply(answer || visualContext);
+        case 'objectEdit':
+          if (await this.proposeObjectEdit(result.request, regions, suppliedImage || storedImage,
+            (proposal, options) => reply(proposal, undefined, { ...meta, options }))) dialog.proposalNodeId = nodeId;
+          return;
+        case 'plan': {
+          dialog.proposalNodeId = undefined;
+          const intents = result.steps.map(step => intentFromStep(step, text));
+          if (answer.source === 'gemini' || answer.source === 'context') reply(`Mình hiểu là: **${result.summary}**. Đang thực hiện…`, undefined, meta);
+          // The durable planner reads the original sentence, so it is used only when that sentence is the plan.
+          if (answer.source === 'rules' && intents.length > 1 && intents.length === sequentialSteps.length
+            && intents.every(intent => intent.operation === 'remove_background' || intent.operation === 'recolor')) {
+            await this.runPlannedPrioritySequence(sessionId, nodeId, text, sequentialSteps.length, {
+              requestId: message.requestId, originMessageId: userMessage.id,
+              onPlanId: id => { pendingPlanId = id; }
+            });
+          } else if (intents.length > 1) await this.runSequentialCopilotPlan(sessionId, image, nodeId, intents, text, message.requestId);
+          else await this.runCopilotOperation(sessionId, image, intents[0].operation, intents[0], text, message.requestId, nodeId);
           return;
         }
-
-        if (/(?:doi mau|nhuom|recolor|change (?:the )?colou?r)/.test(normalized)) {
-          reply('Hãy nêu rõ vùng cần đổi màu (tóc, trang phục hoặc nền) và màu đích.');
-          return;
-        }
-
-        reply('Mình chưa xác định được thao tác chỉnh ảnh. Hãy nêu rõ việc cần làm, ví dụ “tách nền”, “phóng to 2x” hoặc “đổi áo sang đỏ”.');
-        return;
       }
-
-      if (!image && intent.operation !== 'generate') {
-        reply('Hãy mở một ảnh bằng nút “Mở ảnh”, rồi gửi lại yêu cầu chỉnh sửa.');
-        return;
-      }
-      await this.runCopilotOperation(sessionId, image, intent.operation, intent, text, message.requestId, nodeId);
     } catch (error: any) {
       let resumePlanId: string | undefined;
       if (pendingPlanId && !(error instanceof CopilotError && error.code === 'precondition_failed')) {
@@ -1925,6 +1899,52 @@ export class PixelPilotViewProvider implements vscode.WebviewViewProvider {
       reply(`Không thực hiện được yêu cầu: ${error?.message || String(error)}`, resumePlanId);
       throw error;
     }
+  }
+
+  /**
+   * Show FLUX.3 Klein regions on the Canvas for review: boxes the user drew, or the object found by
+   * Gemini. Nothing is sent to Runware until the user runs it there. Returns true when shown.
+   */
+  private async proposeObjectEdit(
+    request: ObjectEditRequest,
+    drawn: CopilotRegionContext[],
+    image: string,
+    reply: (text: string, options?: Array<{ label: string; value: string }>) => void
+  ): Promise<boolean> {
+    const action = request.mode === 'remove' ? 'Xoá' : request.mode === 'move' ? 'Di chuyển' : 'Sửa';
+    const next = `${request.mode === 'move' ? 'Hãy kéo khung đích đến vị trí mới, rồi ' : 'Hãy kiểm tra khung rồi '}bấm **Chỉnh bằng Runware** (FLUX.3 Klein, khoảng 10 giây, khoảng $0.004 với ảnh 1024px). Ảnh chưa được gửi lên Runware cho tới khi bạn bấm.`;
+    if (request.regionIds?.length) {
+      const regions = proposalFromRegions(request, drawn);
+      if (!regions) {
+        reply('Vùng đó chưa có khung. Hãy kéo khung bằng **FLUX.3 Box** trong tab Chỉnh sửa rồi nhắn lại.');
+        return false;
+      }
+      const names = regions.map(region => `vùng ${region.id.slice(1)}`).join(', ');
+      this.postToWebview({ command: 'fluxProposal', regions, instruction: request.instruction, query: names });
+      reply(`**${action} ${names}**${request.instruction ? `: ${request.instruction}` : ''}. ${next}`);
+      return true;
+    }
+    const apiKey = await this.geminiKeyForCloud();
+    if (!apiKey) {
+      reply(`Để tự khoanh “${request.object}”, mình cần Gemini API key (miễn phí ở Google AI Studio, thêm GEMINI_API_KEY vào .env) và chế độ offline phải tắt. `
+        + 'Bạn cũng có thể mở tab **Chỉnh sửa**, bấm **FLUX.3 Box** (phím X), tự kéo khung quanh đối tượng rồi nhắn “xoá vùng 1”.');
+      return false;
+    }
+    await this.policy.requireCloudConsent('Gemini', 'Tìm vùng đối tượng trong ảnh');
+    const decoded = decodeImageInput(image);
+    const detection = await detectRegions(apiKey, decoded.buffer, decoded.mimeType, request.object);
+    if (detection.regions.length === 0) {
+      reply(`Mình không tìm thấy “${request.object}” trong ảnh. Hãy thử gọi tên khác (ví dụ “cái đèn cây”), hoặc tự kéo khung bằng **FLUX.3 Box** trong tab Chỉnh sửa.`);
+      return false;
+    }
+    const instruction = request.mode === 'edit' ? (await toEnglishInstruction(apiKey, request.instruction)).instruction : '';
+    const regions = detection.regions.slice(0, 5).map((region, index) => ({
+      id: `r${index + 1}`, description: region.label, mode: request.mode, sourceBox: region.box, targetBox: null
+    }));
+    this.postToWebview({ command: 'fluxProposal', regions, instruction, query: request.object, latencyMs: detection.latencyMs });
+    reply(`Đã khoanh **${regions.length} vùng** cho “${request.object}” (${regions.map(region => region.description).join(', ')}) trong ${(detection.latencyMs / 1000).toFixed(1)}s. `
+      + `Mình đã mở Canvas ở chế độ **${action}**. ${next}`);
+    return true;
   }
 
   /** Execute an explicit, bounded plan as a pinned DAG branch. */
@@ -1949,6 +1969,7 @@ export class PixelPilotViewProvider implements vscode.WebviewViewProvider {
         requestId,
         parentId
       );
+      if (!committedNodeId && intent.operation === 'caption') continue; // Text result: the picture is unchanged.
       if (!committedNodeId) throw new Error(`Step “${intent.label || intent.operation}” did not produce an image.`);
       const session = this.sessionManager.getSession(sessionId);
       const node = session?.nodes[committedNodeId];
@@ -2142,7 +2163,7 @@ export class PixelPilotViewProvider implements vscode.WebviewViewProvider {
       case 'extend': result = await adapter.extendCanvas(image, intent.direction || 'all', intent.promptText, runSignal); break;
       case 'style_transfer': result = await adapter.styleTransfer(image, intent.style || 'anime', undefined, runSignal); break;
       case 'recolor': result = localResult(await ImageProcessor.getInstance().recolor(input, intent.colorTarget || 'hair', intent.targetColor || 'cyan'), 'Local recolor'); break;
-      case 'enhance': result = localResult(await ImageProcessor.getInstance().enhance(input, intent.enhanceType || 'clarity'), 'Local enhance'); break;
+      case 'enhance': result = localResult(await ImageProcessor.getInstance().enhance(input, intent.enhanceType || 'clarity', intent.strength), 'Local enhance'); break;
       case 'vectorize': result = await adapter.vectorize(image); break;
       case 'inpaint':
         if (requestId) throw new Error('Inpaint requires a painted mask in the Canvas.');
@@ -2188,84 +2209,6 @@ export class PixelPilotViewProvider implements vscode.WebviewViewProvider {
     }
     this.broadcastSessionState();
     return committedNode.nodeId;
-  }
-
-  private async handleCodexPrompt(message: any): Promise<void> {
-    const session = this.sessionManager.getActiveSession();
-    if (!session) return;
-
-    const promptText = (message.promptText || '').trim();
-    if (!promptText) return;
-
-    // 1. Record user message in session
-    this.sessionManager.addMessage(session.sessionId, {
-      sender: 'user',
-      text: promptText,
-      nodeId: session.currentNodeId
-    });
-    this.broadcastSessionState();
-
-    // 2. Vision Agent Orchestrator (Powered by LLM Brain):
-    const parentNode = session.nodes[session.currentNodeId];
-    const inputImg = parentNode?.outputImageUri || parentNode?.inputImageUri;
-
-    const llmApiKey = await this.secretManager.getLlmApiKey();
-    const llmProvider = await this.secretManager.getLlmProvider();
-
-    if (llmApiKey && llmProvider !== 'local' && llmProvider !== 'ollama') {
-      await this.policy.requireCloudConsent(llmProvider, 'Cloud planning');
-    }
-
-    const decision = await this.copilotOrchestrator.plan(
-      promptText,
-      this.contextBuilder.build(session, session.currentNodeId),
-      {
-        apiKey: llmApiKey,
-        provider: llmProvider
-      }
-    );
-
-    // If decision is conversational chat (greetings, answers, inquiries, advice):
-    if (decision.type === 'chat' || !decision.intent) {
-      this.sessionManager.addMessage(session.sessionId, {
-        sender: 'assistant',
-        text: decision.replyText || decision.thought,
-        thought: decision.thought,
-        replyType: 'chat',
-        nodeId: session.currentNodeId
-      });
-      this.broadcastSessionState();
-      this.postToWebview({ type: 'operationCompleted', operation: 'chat' });
-      return;
-    }
-
-    const intent = decision.intent;
-
-    // Send AI Agent Thinking into session chat stream so the user sees the reasoning
-    this.sessionManager.addMessage(session.sessionId, {
-      sender: 'assistant',
-      text: `🧠 **[Bộ Não AI Agent - ${decision.llmModelUsed || 'Cognitive Brain'}]**\n${decision.thought}\n\n*Công cụ thực thi:* \`${decision.toolName}\``,
-      thought: decision.thought,
-      replyType: 'tool_call',
-      toolName: decision.toolName,
-      nodeId: session.currentNodeId
-    });
-    this.broadcastSessionState();
-
-    // 3. Dispatch operation to REAL Runware API or Smart Client GPU
-    await this.executeOperation({
-      nodeId: session.currentNodeId,
-      operation: intent.operation,
-      operationLabel: intent.label,
-      factor: intent.factor,
-      prompt: intent.promptText || promptText,
-      mask: message.mask || '',
-      preprocessor: intent.preprocessor,
-      style: intent.style,
-      enhanceType: intent.enhanceType,
-      colorTarget: intent.colorTarget,
-      targetColor: intent.targetColor
-    });
   }
 
   /**
@@ -2557,8 +2500,11 @@ export class PixelPilotViewProvider implements vscode.WebviewViewProvider {
       updatedAt: activeSession.updatedAt,
       rootNodeId: activeSession.rootNodeId,
       currentNodeId: activeSession.currentNodeId,
+      copilotContext: this.dialogs.has(activeSession.sessionId) ? contextView(this.dialogs.get(activeSession.sessionId)!.state) : undefined,
       messages: activeSession.messages.map((message) => ({
         ...message,
+        // After a reload the pending question is forgotten, so its answer chips would be meaningless.
+        options: this.dialogs.has(activeSession.sessionId) ? message.options : undefined,
         outputImageUri: message.outputImageUri
           ? this.assetStorage.getWebviewUri(message.outputImageUri)
           : undefined
