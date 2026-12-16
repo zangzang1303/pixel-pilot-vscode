@@ -16,10 +16,13 @@ export const isCodeGenFramework = (value: unknown): value is CodeGenFramework =>
   typeof value === 'string' && (CODEGEN_FRAMEWORKS as readonly string[]).includes(value);
 
 export function buildCodeGenPrompt(framework: string): string {
+  const styling = framework === 'html-css'
+    ? 'Write one self-contained HTML file with plain CSS in a <style> tag. Do not use Tailwind, any other CSS framework, or <script> tags.'
+    : 'Use modern Tailwind CSS utility classes with sleek gradients, nice shadows, rounded corners and clean typography.';
   return `You are an expert Frontend Engineer and UI/UX Designer.
 Analyze this UI screenshot or wireframe mockup with extreme precision.
 Generate modern, pixel-faithful, responsive, and accessible code using ${framework}.
-Use modern Tailwind CSS utility classes with sleek gradients, nice shadows, rounded corners and clean typography.
+${styling}
 Output ONLY the clean source code inside a single markdown code block (\`\`\`tsx or \`\`\`html). No explanations before or after.`;
 }
 

@@ -315,6 +315,22 @@ export class RunwareAdapter implements IAIProvider {
     }
   }
 
+  /**
+   * Redraw the whole picture from an instruction with FLUX.3 Klein. FLUX.1 schnell image-to-image runs
+   * only a few steps, and live runs (16/12/2026) returned almost the same photo for every style.
+   * Resolves to the task fields shared by style transfer and background replacement.
+   */
+  private async wholeImageFields(reference: string): Promise<{ fields: Record<string, unknown>; size?: { sourceWidth: number; sourceHeight: number } }> {
+    const common = { model: FLUX_KLEIN_MODEL, inputs: { referenceImages: [reference] }, steps: 16, includeCost: true };
+    try {
+      const meta = await sharp(this.getBufferFromInput(reference)).metadata();
+      if (!meta.width || !meta.height) return { fields: common };
+      return { fields: { ...common, ...fluxKleinRequestSize(meta.width, meta.height) }, size: { sourceWidth: meta.width, sourceHeight: meta.height } };
+    } catch {
+      return { fields: common }; // unreadable input: let Runware validate it
+    }
+  }
+
   private seedSizeFields(size: { width: number; height: number } | undefined): { width?: number; height?: number } {
     return size ? { width: size.width, height: size.height } : {};
   }
@@ -740,18 +756,15 @@ export class RunwareAdapter implements IAIProvider {
   public async replaceBackground(imageInput: string, prompt: string, signal?: AbortSignal): Promise<AIResult> {
     try {
       const img = this.normalizeImageInput(imageInput);
-      const size = await this.seedImageSize(img);
+      const { fields, size } = await this.wholeImageFields(img);
       const taskUUID = crypto.randomUUID();
       const bgPrompt = prompt || 'luxury minimalist studio background with soft ambient lighting, photorealistic, 8k resolution';
       const payload = [
         {
           taskType: 'imageInference',
           taskUUID,
-          positivePrompt: `${bgPrompt}, seamless lighting blend, professional product photography`,
-          seedImage: img,
-          model: 'runware:100@1',
-          strength: 0.65,
-          ...this.seedSizeFields(size),
+          positivePrompt: `The same main subject as in the reference photo, with identical face, clothing, pose, size and position. The entire background is replaced: ${bgPrompt}. Lighting on the subject matches the new background, seamless and photorealistic.`,
+          ...fields,
           outputFormat: 'PNG',
           outputType: 'dataURI'
         }
@@ -773,7 +786,7 @@ export class RunwareAdapter implements IAIProvider {
         success: true,
         outputImageUri: await this.restoreSeedSize(outputImage, size, signal),
         metrics: {
-          model: 'Runware Generative Background',
+          model: 'FLUX.3 Klein (thay nền)',
           latencyMs,
           ...this.reportedCostMetrics(res)
         }
@@ -804,17 +817,14 @@ export class RunwareAdapter implements IAIProvider {
 
     try {
       const img = this.normalizeImageInput(imageInput);
-      const size = await this.seedImageSize(img);
+      const { fields, size } = await this.wholeImageFields(img);
       const taskUUID = crypto.randomUUID();
       const payload = [
         {
           taskType: 'imageInference',
           taskUUID,
-          positivePrompt: targetPrompt,
-          seedImage: img,
-          model: 'runware:100@1',
-          strength: 0.72,
-          ...this.seedSizeFields(size),
+          positivePrompt: `The reference picture completely redrawn as ${targetPrompt}. Same subject, pose and composition, but nothing looks like a photograph anymore.`,
+          ...fields,
           outputFormat: 'PNG',
           outputType: 'dataURI'
         }
@@ -832,7 +842,7 @@ export class RunwareAdapter implements IAIProvider {
         success: true,
         outputImageUri: await this.restoreSeedSize(outputImage, size),
         metrics: {
-          model: `Runware Style (${style.toUpperCase()})`,
+          model: `FLUX.3 Klein (${style})`,
           latencyMs,
           ...this.reportedCostMetrics(res)
         }

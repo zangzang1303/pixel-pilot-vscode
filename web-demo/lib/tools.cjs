@@ -58,8 +58,13 @@ async function adapterImage(result) {
 async function english(id, text, kind) {
   const clean = String(text || '').trim();
   if (!clean || looksEnglish(clean) || !config.geminiKey) return clean;
-  spendGemini(id);
-  return (await toEnglishInstruction(config.geminiKey, clean, kind ? { kind } : {})).instruction;
+  // FLUX mostly ignores Vietnamese: sending it untranslated costs money and returns the wrong picture.
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    spendGemini(id);
+    const { instruction, translated } = await toEnglishInstruction(config.geminiKey, clean, kind ? { kind } : {});
+    if (translated) return instruction;
+  }
+  throw httpError(503, 'Gemini đang quá tải nên chưa dịch được yêu cầu sang tiếng Anh. Chưa tốn phí, hãy thử lại sau ít phút hoặc viết bằng tiếng Anh.');
 }
 
 function failIfNot(result) {
