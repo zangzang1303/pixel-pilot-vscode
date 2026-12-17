@@ -1,0 +1,622 @@
+[
+ {
+  "round": 1,
+  "name": "01-doi-mau",
+  "variant": "after",
+  "expected": "pass",
+  "verdict": "pass",
+  "agree": true,
+  "latencyMs": 2173,
+  "model": "gemini-flash-lite-latest",
+  "items": [
+   {
+    "id": "r1",
+    "done": true,
+    "note": "Ghế bành đã được đổi thành màu xanh navy bằng chất liệu nhung."
+   }
+  ],
+  "problem": ""
+ },
+ {
+  "round": 1,
+  "name": "01-doi-mau",
+  "variant": "before",
+  "expected": "fail",
+  "verdict": "fail",
+  "agree": true,
+  "latencyMs": 12903,
+  "model": "gemini-3-flash-preview",
+  "items": [
+   {
+    "id": "r1",
+    "done": false,
+    "note": "Ghế bành vẫn giữ nguyên màu đỏ nhung."
+   }
+  ],
+  "problem": "Màu sắc của ghế không thay đổi theo yêu cầu."
+ },
+ {
+  "round": 1,
+  "name": "02-doi-chat-lieu",
+  "variant": "after",
+  "expected": "pass",
+  "verdict": "pass",
+  "agree": true,
+  "latencyMs": 27997,
+  "model": "gemini-flash-lite-latest",
+  "items": [
+   {
+    "id": "r1",
+    "done": true,
+    "note": "Bàn cà phê đã được đổi thành chất liệu đá cẩm thạch trắng."
+   }
+  ],
+  "problem": ""
+ },
+ {
+  "round": 1,
+  "name": "02-doi-chat-lieu",
+  "variant": "before",
+  "expected": "fail",
+  "verdict": "fail",
+  "agree": true,
+  "latencyMs": 7287,
+  "model": "gemini-3-flash-preview",
+  "items": [
+   {
+    "id": "r1",
+    "done": false,
+    "note": "Bàn cà phê vẫn giữ nguyên chất liệu gỗ, không thay đổi."
+   }
+  ],
+  "problem": "Yêu cầu thay đổi chất liệu bàn chưa được thực hiện."
+ },
+ {
+  "round": 1,
+  "name": "03-nhieu-doi-tuong",
+  "variant": "after",
+  "expected": "pass",
+  "verdict": "pass",
+  "agree": true,
+  "latencyMs": 7150,
+  "model": "gemini-3-flash-preview",
+  "items": [
+   {
+    "id": "r1",
+    "done": true,
+    "note": "Ghế bành đã được đổi sang màu xanh ngọc lục bảo."
+   },
+   {
+    "id": "r2",
+    "done": true,
+    "note": "Bức tranh phong cảnh được thay bằng tranh trừu tượng."
+   }
+  ],
+  "problem": ""
+ },
+ {
+  "round": 1,
+  "name": "03-nhieu-doi-tuong",
+  "variant": "before",
+  "expected": "fail",
+  "verdict": "fail",
+  "agree": true,
+  "latencyMs": 3365,
+  "model": "gemini-flash-lite-latest",
+  "items": [
+   {
+    "id": "r1",
+    "done": false,
+    "note": "Ghế bành vẫn giữ nguyên màu đỏ cũ, chưa được đổi thành màu xanh ngọc lục bảo."
+   },
+   {
+    "id": "r2",
+    "done": false,
+    "note": "Bức tranh treo tường vẫn là tranh phong cảnh cổ điển, chưa được đổi thành tranh trừu tượng hiện đại."
+   }
+  ],
+  "problem": "Ảnh sau khi chỉnh sửa hoàn toàn giống hệt ảnh gốc, không có thay đổi nào được thực hiện."
+ },
+ {
+  "round": 1,
+  "name": "04-di-chuyen",
+  "variant": "after",
+  "expected": "pass",
+  "verdict": "pass",
+  "agree": true,
+  "latencyMs": 11135,
+  "model": "gemini-3-flash-preview",
+  "items": [
+   {
+    "id": "r1",
+    "done": true,
+    "note": "Tách cà phê hiện đã nằm ở phía bên phải của mặt bàn gỗ."
+   }
+  ],
+  "problem": ""
+ },
+ {
+  "round": 1,
+  "name": "04-di-chuyen",
+  "variant": "before",
+  "expected": "fail",
+  "verdict": "fail",
+  "agree": true,
+  "latencyMs": 7854,
+  "model": "gemini-3-flash-preview",
+  "items": [
+   {
+    "id": "r1",
+    "done": false,
+    "note": "Chiếc cốc vẫn nằm ở vị trí cũ giữa bàn."
+   }
+  ],
+  "problem": "Yêu cầu di chuyển vật thể chưa được thực hiện."
+ },
+ {
+  "round": 1,
+  "name": "05-xoa",
+  "variant": "after-v2",
+  "expected": "pass",
+  "verdict": "pass",
+  "agree": true,
+  "latencyMs": 2703,
+  "model": "gemini-flash-lite-latest",
+  "items": [
+   {
+    "id": "r1",
+    "done": true,
+    "note": "Đèn cây đã được xóa hoàn toàn và thay thế bằng bức tường trống tự nhiên."
+   }
+  ],
+  "problem": ""
+ },
+ {
+  "round": 1,
+  "name": "05-xoa",
+  "variant": "before",
+  "expected": "fail",
+  "verdict": "fail",
+  "agree": true,
+  "latencyMs": 2845,
+  "model": "gemini-flash-lite-latest",
+  "items": [
+   {
+    "id": "r1",
+    "done": false,
+    "note": "Đèn cây vẫn còn nguyên ở vị trí cũ trong ảnh sau."
+   }
+  ],
+  "problem": "Yêu cầu xóa đèn cây chưa được thực hiện, hình ảnh sau giống hệt hình ảnh trước."
+ },
+ {
+  "round": 1,
+  "name": "06-ket-hop-3-che-do",
+  "variant": "after-v2",
+  "expected": "pass",
+  "verdict": "pass",
+  "agree": true,
+  "latencyMs": 9105,
+  "model": "gemini-3-flash-preview",
+  "items": [
+   {
+    "id": "r1",
+    "done": true,
+    "note": "Ghế bành đã chuyển sang màu vàng mù tạt."
+   },
+   {
+    "id": "r2",
+    "done": true,
+    "note": "Tách cà phê đã được dời sang bên phải bàn."
+   },
+   {
+    "id": "r3",
+    "done": true,
+    "note": "Bức tranh trên tường đã được xóa bỏ hoàn toàn."
+   }
+  ],
+  "problem": ""
+ },
+ {
+  "round": 1,
+  "name": "06-ket-hop-3-che-do",
+  "variant": "after",
+  "expected": "partial",
+  "verdict": "pass",
+  "agree": false,
+  "latencyMs": 12601,
+  "model": "gemini-flash-lite-latest",
+  "items": [
+   {
+    "id": "r1",
+    "done": true,
+    "note": "Ghế bành đã được đổi thành màu vàng mù tạt."
+   },
+   {
+    "id": "r2",
+    "done": true,
+    "note": "Cốc nước đã được chuyển sang vị trí bên phải trên bàn."
+   },
+   {
+    "id": "r3",
+    "done": true,
+    "note": "Bức tranh trên tường đã biến mất, để lại bức tường trống tự nhiên."
+   }
+  ],
+  "problem": ""
+ },
+ {
+  "round": 1,
+  "name": "06-ket-hop-3-che-do",
+  "variant": "before",
+  "expected": "fail",
+  "verdict": "fail",
+  "agree": true,
+  "latencyMs": 9415,
+  "model": "gemini-3-flash-preview",
+  "items": [
+   {
+    "id": "r1",
+    "done": false,
+    "note": "Ghế bành vẫn giữ màu đỏ nguyên bản."
+   },
+   {
+    "id": "r2",
+    "done": false,
+    "note": "Tách vẫn ở vị trí cũ trên bàn."
+   },
+   {
+    "id": "r3",
+    "done": false,
+    "note": "Bức tranh vẫn còn trên tường."
+   }
+  ],
+  "problem": "Không có thay đổi nào được thực hiện."
+ },
+ {
+  "round": 1,
+  "name": "07-trang-phuc-anh-doc",
+  "variant": "after",
+  "expected": "pass",
+  "verdict": "pass",
+  "agree": true,
+  "latencyMs": 1446,
+  "model": "gemini-flash-lite-latest",
+  "items": [
+   {
+    "id": "r1",
+    "done": true,
+    "note": "Áo khoác đã được đổi thành áo khoác denim màu xanh."
+   }
+  ],
+  "problem": ""
+ },
+ {
+  "round": 1,
+  "name": "07-trang-phuc-anh-doc",
+  "variant": "before",
+  "expected": "fail",
+  "verdict": "fail",
+  "agree": true,
+  "latencyMs": 8801,
+  "model": "gemini-3-flash-preview",
+  "items": [
+   {
+    "id": "r1",
+    "done": false,
+    "note": "Áo khoác vẫn giữ nguyên màu vàng như ảnh gốc."
+   }
+  ],
+  "problem": "Yêu cầu đổi sang denim xanh chưa được thực hiện."
+ },
+ {
+  "round": 2,
+  "name": "01-doi-mau",
+  "variant": "after",
+  "expected": "pass",
+  "verdict": "pass",
+  "agree": true,
+  "latencyMs": 12440,
+  "model": "gemini-3-flash-preview",
+  "items": [
+   {
+    "id": "r1",
+    "done": true,
+    "note": "Ghế bành đã chuyển sang màu xanh navy và chất liệu nhung."
+   }
+  ],
+  "problem": ""
+ },
+ {
+  "round": 2,
+  "name": "01-doi-mau",
+  "variant": "before",
+  "expected": "fail",
+  "verdict": "fail",
+  "agree": true,
+  "latencyMs": 6861,
+  "model": "gemini-3-flash-preview",
+  "items": [
+   {
+    "id": "r1",
+    "done": false,
+    "note": "Ghế bành vẫn giữ nguyên màu đỏ nhung."
+   }
+  ],
+  "problem": "Màu sắc của ghế không thay đổi theo yêu cầu."
+ },
+ {
+  "round": 2,
+  "name": "02-doi-chat-lieu",
+  "variant": "after",
+  "expected": "pass",
+  "verdict": "pass",
+  "agree": true,
+  "latencyMs": 2007,
+  "model": "gemini-flash-lite-latest",
+  "items": [
+   {
+    "id": "r1",
+    "done": true,
+    "note": "Bàn cà phê đã được đổi thành chất liệu đá cẩm thạch trắng."
+   }
+  ],
+  "problem": ""
+ },
+ {
+  "round": 2,
+  "name": "02-doi-chat-lieu",
+  "variant": "before",
+  "expected": "fail",
+  "verdict": "fail",
+  "agree": true,
+  "latencyMs": 14440,
+  "model": "gemini-flash-lite-latest",
+  "items": [
+   {
+    "id": "r1",
+    "done": false,
+    "note": "Bàn cà phê vẫn giữ nguyên chất liệu gỗ màu nâu như cũ, chưa được đổi thành đá cẩm thạch trắng."
+   }
+  ],
+  "problem": "Yêu cầu đổi bàn cà phê thành đá cẩm thạch trắng chưa được thực hiện."
+ },
+ {
+  "round": 2,
+  "name": "03-nhieu-doi-tuong",
+  "variant": "after",
+  "expected": "pass",
+  "verdict": "pass",
+  "agree": true,
+  "latencyMs": 2017,
+  "model": "gemini-flash-lite-latest",
+  "items": [
+   {
+    "id": "r1",
+    "done": true,
+    "note": "Ghế bành đã được đổi thành màu xanh ngọc."
+   },
+   {
+    "id": "r2",
+    "done": true,
+    "note": "Bức tranh phong cảnh đã được thay bằng tranh trừu tượng hiện đại."
+   }
+  ],
+  "problem": ""
+ },
+ {
+  "round": 2,
+  "name": "03-nhieu-doi-tuong",
+  "variant": "before",
+  "expected": "fail",
+  "verdict": "fail",
+  "agree": true,
+  "latencyMs": 6466,
+  "model": "gemini-flash-lite-latest",
+  "items": [
+   {
+    "id": "r1",
+    "done": false,
+    "note": "Ghế bành vẫn giữ nguyên màu đỏ, chưa chuyển sang màu xanh ngọc."
+   },
+   {
+    "id": "r2",
+    "done": false,
+    "note": "Bức tranh vẫn là phong cảnh thiên nhiên cũ, chưa đổi thành tranh trừu tượng hiện đại."
+   }
+  ],
+  "problem": "Ảnh sau khi chỉnh sửa hoàn toàn giống hệt ảnh gốc, không có yêu cầu nào được thực hiện."
+ },
+ {
+  "round": 2,
+  "name": "04-di-chuyen",
+  "variant": "after",
+  "expected": "pass",
+  "verdict": "pass",
+  "agree": true,
+  "latencyMs": 6762,
+  "model": "gemini-flash-lite-latest",
+  "items": [
+   {
+    "id": "r1",
+    "done": true,
+    "note": "Cái cốc đã được di chuyển sang vị trí mới trên bàn."
+   }
+  ],
+  "problem": ""
+ },
+ {
+  "round": 2,
+  "name": "04-di-chuyen",
+  "variant": "before",
+  "expected": "fail",
+  "verdict": "fail",
+  "agree": true,
+  "latencyMs": 8200,
+  "model": "gemini-3-flash-preview",
+  "items": [
+   {
+    "id": "r1",
+    "done": false,
+    "note": "Chiếc cốc vẫn giữ nguyên vị trí cũ trên bàn."
+   }
+  ],
+  "problem": "Vật thể chưa được di chuyển theo yêu cầu."
+ },
+ {
+  "round": 2,
+  "name": "05-xoa",
+  "variant": "after-v2",
+  "expected": "pass",
+  "verdict": "pass",
+  "agree": true,
+  "latencyMs": 12332,
+  "model": "gemini-3-flash-preview",
+  "items": [
+   {
+    "id": "r1",
+    "done": true,
+    "note": "Đèn sàn đã được loại bỏ hoàn toàn khỏi vị trí cũ."
+   }
+  ],
+  "problem": ""
+ },
+ {
+  "round": 2,
+  "name": "05-xoa",
+  "variant": "before",
+  "expected": "fail",
+  "verdict": "fail",
+  "agree": true,
+  "latencyMs": 5237,
+  "model": "gemini-flash-lite-latest",
+  "items": [
+   {
+    "id": "r1",
+    "done": false,
+    "note": "Đèn cây vẫn còn xuất hiện nguyên vẹn ở vị trí cũ."
+   }
+  ],
+  "problem": "Đèn cây chưa được xóa khỏi ảnh như yêu cầu."
+ },
+ {
+  "round": 2,
+  "name": "06-ket-hop-3-che-do",
+  "variant": "after-v2",
+  "expected": "pass",
+  "verdict": "pass",
+  "agree": true,
+  "latencyMs": 2971,
+  "model": "gemini-flash-lite-latest",
+  "items": [
+   {
+    "id": "r1",
+    "done": true,
+    "note": "Ghế bành đã được đổi thành màu vàng mù tạt."
+   },
+   {
+    "id": "r2",
+    "done": true,
+    "note": "Cốc nước đã được di chuyển sang vị trí bên phải trên bàn gỗ."
+   },
+   {
+    "id": "r3",
+    "done": true,
+    "note": "Bức tranh trên tường đã biến mất, để lại khoảng tường trống tự nhiên."
+   }
+  ],
+  "problem": ""
+ },
+ {
+  "round": 2,
+  "name": "06-ket-hop-3-che-do",
+  "variant": "after",
+  "expected": "partial",
+  "verdict": "pass",
+  "agree": false,
+  "latencyMs": 4761,
+  "model": "gemini-flash-lite-latest",
+  "items": [
+   {
+    "id": "r1",
+    "done": true,
+    "note": "Ghế bành đã được đổi thành màu vàng mù tạt."
+   },
+   {
+    "id": "r2",
+    "done": true,
+    "note": "Cốc nước đã được chuyển sang vị trí bên phải trên bàn."
+   },
+   {
+    "id": "r3",
+    "done": true,
+    "note": "Bức tranh trên tường đã được xóa hoàn toàn và thay bằng bức tường trống tự nhiên."
+   }
+  ],
+  "problem": ""
+ },
+ {
+  "round": 2,
+  "name": "06-ket-hop-3-che-do",
+  "variant": "before",
+  "expected": "fail",
+  "verdict": "fail",
+  "agree": true,
+  "latencyMs": 3721,
+  "model": "gemini-flash-lite-latest",
+  "items": [
+   {
+    "id": "r1",
+    "done": false,
+    "note": "Ghế bành vẫn giữ nguyên màu đỏ cũ, chưa chuyển thành màu vàng mù tạt."
+   },
+   {
+    "id": "r2",
+    "done": false,
+    "note": "Cốc nước vẫn ở vị trí cũ trên bàn, chưa được di chuyển."
+   },
+   {
+    "id": "r3",
+    "done": false,
+    "note": "Bức tranh vẫn còn treo trên tường, chưa được gỡ bỏ."
+   }
+  ],
+  "problem": "Không có thay đổi nào được thực hiện so với bức ảnh gốc."
+ },
+ {
+  "round": 2,
+  "name": "07-trang-phuc-anh-doc",
+  "variant": "after",
+  "expected": "pass",
+  "verdict": "pass",
+  "agree": true,
+  "latencyMs": 4846,
+  "model": "gemini-flash-lite-latest",
+  "items": [
+   {
+    "id": "r1",
+    "done": true,
+    "note": "Chiếc áo khoác đã được đổi thành áo khoác denim màu xanh."
+   }
+  ],
+  "problem": ""
+ },
+ {
+  "round": 2,
+  "name": "07-trang-phuc-anh-doc",
+  "variant": "before",
+  "expected": "fail",
+  "verdict": "fail",
+  "agree": true,
+  "latencyMs": 9485,
+  "model": "gemini-3-flash-preview",
+  "items": [
+   {
+    "id": "r1",
+    "done": false,
+    "note": "Áo khoác vẫn giữ nguyên màu vàng như ảnh gốc."
+   }
+  ],
+  "problem": "Yêu cầu đổi sang denim xanh chưa được thực hiện."
+ }
+]

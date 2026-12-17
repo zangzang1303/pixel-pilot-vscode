@@ -147,6 +147,37 @@ test('web copilot keeps context per session, asks back, and runs only the approv
   assert.equal((await say('làm lại')).type, 'chat', 'reset forgets the last action');
 });
 
+test('web compression never returns a larger file and keeps the AI note', async () => {
+  const noise = await sharp({ create: { width: 160, height: 120, channels: 3, background: '#808080', noise: { type: 'gaussian', mean: 128, sigma: 60 } } }).png().toBuffer();
+  const tiny = await sharp(noise).webp({ quality: 10 }).toBuffer();
+  const kept = await (await post('/api/compress', { image: `data:image/webp;base64,${tiny.toString('base64')}`, format: 'png', quality: 100 })).json();
+  assert.equal(kept.kept, true);
+  assert.equal(kept.afterBytes, tiny.length);
+  assert.equal(kept.fileName, 'pixel-pilot.webp');
+  const xmp = '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:e="http://iptc.org/std/Iptc4xmpExt/2008-02-29/" e:DigitalSourceType="http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia"/></rdf:RDF></x:xmpmeta>';
+  const marked = await sharp(noise).withXmp(xmp).png().toBuffer();
+  for (const format of ['webp', 'jpeg', 'avif', 'png']) {
+    const result = await (await post('/api/compress', { image: `data:image/png;base64,${marked.toString('base64')}`, format, quality: 60 })).json();
+    const meta = await sharp(Buffer.from(result.file.split(',')[1], 'base64')).metadata();
+    assert.match(String(meta.xmp), /trainedAlgorithmicMedia/, format);
+  }
+});
+
+test('web outpaint is planned by Copilot and bad requests are refused before paying', async () => {
+  const png = await sharp({ create: { width: 64, height: 48, channels: 3, background: '#3366cc' } }).png().toBuffer();
+  const image = `data:image/png;base64,${png.toString('base64')}`;
+  const say = async text => (await post('/api/copilot', { sessionId: 'session-extend-01', text, image })).json();
+  const plan = await say('mở rộng ảnh sang 16:9');
+  assert.deepEqual([plan.type, plan.steps[0].tool], ['plan', 'extend']);
+  assert.match(plan.steps[0].label, /16:9/);
+  assert.match((await say('nới rộng khung ảnh sang hai bên')).steps[0].label, /hai bên/);
+  assert.equal((await post('/api/tool', { tool: 'extend', image, options: { direction: 'nghiêng' } })).status, 400);
+  assert.equal((await post('/api/tool', { tool: 'extend', image, options: { fill: 'border' } })).status, 200);
+  const regions = [{ id: 'r1', description: 'lamp', mode: 'remove', sourceBox: [100, 100, 500, 500] }];
+  assert.equal((await post('/api/check', { before: image, after: image, regions: [] })).status, 400);
+  assert.equal((await post('/api/check', { before: image, after: image, regions })).status, 503, 'needs a Gemini key');
+});
+
 test('web demo locks out repeated wrong codes', async () => {
   let last;
   for (let i = 0; i < 9; i += 1) last = await post('/api/session', {}, `guess-${i}`);

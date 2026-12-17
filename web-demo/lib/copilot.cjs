@@ -6,6 +6,7 @@
 const crypto = require('crypto');
 const path = require('path');
 const { config, httpError, sendJson, readJson, usageView, spendGemini, decodeImage } = require('./core.cjs');
+const { OUTPAINT_TARGETS } = require('./imaging.cjs');
 const { runTool, generateImages, ESTIMATE, MB } = require('./tools.cjs');
 
 const out = rel => require(path.join(config.root, 'out', rel));
@@ -45,7 +46,8 @@ const contextView = state => ({
   waiting: Boolean(state.pending)
 });
 
-const estimateOf = step => (step.tool === 'enhance' ? 0 : ESTIMATE[step.tool] ?? 0.005);
+const OUTPAINT_MAX_USD = 0.011; // three tries of about $0.0036 per direction
+const estimateOf = step => (step.tool === 'enhance' ? 0 : step.tool === 'extend' ? OUTPAINT_MAX_USD * (step.args.direction === 'all' ? 2 : 1) : ESTIMATE[step.tool] ?? 0.005);
 
 /** Local ONNX recolor is VS Code only: on the web one recolor step becomes a FLUX.3 object edit. */
 function forWeb(result) {
@@ -58,6 +60,23 @@ function forWeb(result) {
   const request = { mode: 'edit', object, instruction: `đổi ${object} sang màu ${color}` };
   return { type: 'objectEdit', request, summary: dialog.objectEditSummary(request) };
 }
+
+/**
+ * "mở rộng ảnh sang 16:9", "nới ảnh theo chiều ngang": outpainting exists only on the web, so the shared
+ * dialog engine does not know it. Anything less explicit still goes to the engine.
+ */
+function extendTarget(text) {
+  const clean = text.toLowerCase().normalize('NFC');
+  if (!/^(hãy |giúp (mình|tôi) |bạn )*(mở rộng|nới( rộng)?|vẽ (tiếp|thêm))\s+(ảnh|khung|hình|nền|bức ảnh|khung ảnh|khung hình)/.test(clean)) return '';
+  if (/(,|\srồi\s|\svà\s|\ssau đó\s)/.test(clean)) return '';
+  const ratio = /\b(16|9|1|4|3)\s*[:x/]\s*(9|16|1|5|2)\b/.exec(clean);
+  if (ratio) return OUTPAINT_TARGETS.includes(`${ratio[1]}:${ratio[2]}`) ? `${ratio[1]}:${ratio[2]}` : '';
+  if (/ngang|hai bên|trái|phải|bề rộng/.test(clean)) return 'horizontal';
+  if (/dọc|trên|dưới|chiều cao/.test(clean)) return 'vertical';
+  return 'all';
+}
+const EXTEND_LABEL = { all: 'bốn phía', horizontal: 'sang hai bên', vertical: 'lên trên và xuống dưới' };
+const labelOf = step => (step.tool === 'extend' ? `Vẽ tiếp khung ${EXTEND_LABEL[step.args.direction] || `sang ${step.args.direction}`}` : dialog.stepLabel(step));
 
 async function objectEditReply(id, request, image) {
   const intent = { mode: request.mode, object: request.object };
@@ -89,7 +108,12 @@ async function apiCopilot(req, res, id) {
     image: image ? { width: image.width, height: image.height } : undefined,
     regions: image ? body.regions : []
   });
-  const reply = await dialog.respond(session.state, text, {
+  const target = image && !session.state.pending ? extendTarget(text) : '';
+  const extendSteps = target ? [{ tool: 'extend', args: { direction: target } }] : null;
+  const reply = extendSteps ? {
+    result: { type: 'plan', steps: extendSteps, summary: labelOf(extendSteps[0]) }, source: 'rules',
+    state: { ...session.state, turns: [...session.state.turns, { role: 'user', text }, { role: 'assistant', text: labelOf(extendSteps[0]) }].slice(-12) }
+  } : await dialog.respond(session.state, text, {
     hasImage: Boolean(image),
     gemini: config.geminiKey ? { apiKey: config.geminiKey, timeoutMs: 8_000 } : undefined,
     beforeGemini: () => spendGemini(id)
@@ -103,7 +127,7 @@ async function apiCopilot(req, res, id) {
     for (const [planId, plan] of session.plans) if (now - plan.createdAt > PLAN_TTL_MS) session.plans.delete(planId);
     const planId = crypto.randomUUID();
     session.plans.set(planId, { steps: result.steps, createdAt: now });
-    const steps = result.steps.map(step => ({ tool: step.tool, label: dialog.stepLabel(step), estimateUsd: estimateOf(step) }));
+    const steps = result.steps.map(step => ({ tool: step.tool, label: labelOf(step), estimateUsd: estimateOf(step) }));
     answer = { type: 'plan', planId, summary: result.summary, steps, totalEstimateUsd: Number(steps.reduce((sum, step) => sum + step.estimateUsd, 0).toFixed(4)) };
   } else if (result.type === 'objectEdit') answer = await objectEditReply(id, result.request, image);
   else if (result.type === 'clarify') answer = { type: 'clarify', message: result.question, options: result.options };
@@ -125,14 +149,15 @@ async function apiCopilotRun(req, res, id) {
   if (!image && plan.steps[0].tool !== 'generate') throw httpError(400, 'Cần có ảnh trước.');
   if (!session.plans.delete(planId)) throw httpError(400, 'Kế hoạch này đang chạy.');
 
-  const source = image ? image.dataUri : null;
+  let source = image ? image.dataUri : null;
   const done = [];
   let changed = false;
+  let ai;
   let caption = '';
   let svg;
   let failed;
   for (const step of plan.steps) {
-    const label = dialog.stepLabel(step);
+    const label = labelOf(step);
     try {
       let result;
       if (step.tool === 'generate') {
@@ -140,6 +165,8 @@ async function apiCopilotRun(req, res, id) {
         result = batch.images[0];
       } else result = await runTool(id, step.tool, image, step.args);
       if (result.image) { image = await decodeImage(result.image, 2048); changed = true; }
+      if (result.source && !done.length) source = result.source; // outpaint: the original placed in its new frame
+      if (result.ai) ai = ai || result.ai;
       if (result.text) caption = result.text;
       if (result.svg) svg = result.svg;
       done.push({ label, costUsd: result.costUsd || 0 });
@@ -152,7 +179,7 @@ async function apiCopilotRun(req, res, id) {
   }
   if (caption) session.state = dialog.setCaption(session.state, caption);
   sendJson(res, 200, {
-    image: changed ? image.dataUri : null, source, caption, svg, steps: done, failed,
+    image: changed ? image.dataUri : null, ai, source, caption, svg, steps: done, failed,
     costUsd: Number(done.reduce((sum, step) => sum + step.costUsd, 0).toFixed(4)), context: contextView(session.state), usage: usageView(id)
   });
 }

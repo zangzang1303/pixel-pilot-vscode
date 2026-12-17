@@ -251,7 +251,7 @@ async function runPlan(planId, steps) {
       : `✓ Xong trong ${seconds(Date.now() - started)}, ${money(data.costUsd)}.`];
     if (data.caption) lines.push(`Mô tả: ${data.caption}`);
     if (data.image) {
-      showPreview({ before: data.source, after: data.image, title: 'Kết quả Copilot', meta: money(data.costUsd), label: memory.lastAction || 'Copilot' });
+      showPreview({ before: data.source, after: data.image, ai: data.ai, title: 'Kết quả Copilot', meta: money(data.costUsd), label: memory.lastAction || 'Copilot' });
       closeOnSmall();
       offerApply(lines.join('\n'));
     } else message('bot', lines.join('\n'));

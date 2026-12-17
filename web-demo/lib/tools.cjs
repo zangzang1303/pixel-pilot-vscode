@@ -9,6 +9,8 @@ const {
   config, httpError, sendJson, readJson, usageView, spendGemini, withRunwareBudget, decodeImage, toDataUri
 } = require('./core.cjs');
 const { createZip } = require('./zip.cjs');
+const { keepOutsideRegions, outpaintLayout, withOverscan, outpaintCanvas, outpaintKeep, finishOutpaint, describePrompt, outpaintPrompt } = require('./imaging.cjs');
+const { checkEdit, extensionLooksGood } = require('./check.cjs');
 
 const out = rel => require(path.join(config.root, 'out', rel));
 const { RunwareAdapter, buildRegionInpaintPrompt } = out('services/ai/RunwareAdapter');
@@ -19,6 +21,7 @@ const { regionAlphaMask, featherMask, opaqueMask, compositeInsideMask } = out('u
 const { buildIconSet, ICON_PLATFORMS } = out('utils/iconPresets');
 const { compressionSummary } = out('utils/compressionSummary');
 const { geminiOcr, geminiImageToCode, isCodeGenFramework } = out('services/ai/visionTasks');
+const { postGemini, geminiText } = out('services/ai/geminiConfig');
 const { fetchWithTimeout } = out('utils/fetchWithTimeout');
 
 const MB = 1024 * 1024;
@@ -27,7 +30,7 @@ const runware = () => new RunwareAdapter(config.runwareKey);
 
 // Reserve slightly above costs measured on Runware; the real cost is charged afterwards.
 const fluxEstimate = side => (side <= 1024 ? 0.004 : side <= 1536 ? 0.015 : 0.03);
-const ESTIMATE = { generate: 0.003, removeBackground: 0.004, upscale: 0.01, inpaint: 0.005, style: 0.006, replaceBackground: 0.006, edges: 0.003, caption: 0.003, vectorize: 0.01 };
+const ESTIMATE = { generate: 0.003, removeBackground: 0.004, upscale: 0.01, inpaint: 0.005, style: 0.006, replaceBackground: 0.006, edges: 0.003, caption: 0.003, vectorize: 0.01, extend: 0.006 };
 
 const STYLE_PRESETS = {
   photorealistic: ', highly detailed, 8k resolution, photorealistic, professional photography, soft lighting',
@@ -90,7 +93,7 @@ async function generateImages(id, { prompt, style, width, height, seed, count })
       if (images.length) break; // keep the images already made
       failIfNot(result);
     }
-    images.push({ image: await adapterImage(result), seed: result.seed, costUsd, latencyMs: result.metrics.latencyMs });
+    images.push({ image: await adapterImage(result), ai: 'generated', seed: result.seed, costUsd, latencyMs: result.metrics.latencyMs });
   }
   return { images, prompt: fullPrompt };
 }
@@ -114,8 +117,13 @@ async function fluxEdit(id, image, rawRegions, rawInstruction) {
     result: await runware().editRegions(image.dataUri, translated, instruction)
   }));
   failIfNot(result);
+  // Klein repaints the whole frame. Put the visitor's own pixels back outside the boxes and also return the
+  // untouched model output, so the page can switch between the two without another paid run.
+  const raw = Buffer.from((await adapterImage(result)).split(',')[1], 'base64');
+  const kept = await keepOutsideRegions(image.png, raw, regions);
   return {
-    image: result.outputImageUri, costUsd, latencyMs: result.metrics.latencyMs, model: 'FLUX.3 Klein',
+    image: toDataUri(kept.png), rawImage: toDataUri(raw), outsidePct: kept.outsidePct, changedPct: kept.changedPct,
+    ai: 'edited', costUsd, latencyMs: result.metrics.latencyMs, model: 'FLUX.3 Klein',
     sent: `${translated.map(region => `${region.id} (${region.mode}): ${region.description}`).join('; ')}${instruction ? ` · ${instruction}` : ''}`
   };
 }
@@ -138,7 +146,88 @@ async function regionInpaint(id, image, rawRegions, rawInstruction) {
   failIfNot(result);
   const raw = Buffer.from((await adapterImage(result)).split(',')[1], 'base64');
   const output = await compositeInsideMask(image.png, raw, alpha);
-  return { image: toDataUri(output), costUsd, latencyMs: result.metrics.latencyMs, model: 'FLUX.1 schnell inpaint', sent: prompt };
+  return { image: toDataUri(output), ai: 'edited', costUsd, latencyMs: result.metrics.latencyMs, model: 'FLUX.1 schnell inpaint', sent: prompt };
+}
+
+const OUTPAINT_MAX_SIDE = 1536;
+const OUTPAINT_TRIES = 3;
+const OUTPAINT_PATIENCE_MS = 35_000; // per direction, once there is something usable to show
+
+/** What should appear beyond the edges. Optional: without Gemini the prompt stays general. */
+async function describeSurroundings(id, png, layout) {
+  try {
+    spendGemini(id);
+    const picture = await sharp(png).flatten({ background: '#ffffff' }).resize({ width: 768, height: 768, fit: 'inside', withoutEnlargement: true }).jpeg().toBuffer();
+    const { json } = await postGemini(config.geminiKey, {
+      contents: [{ parts: [{ text: describePrompt(layout) }, { inlineData: { mimeType: 'image/jpeg', data: picture.toString('base64') } }] }],
+      generationConfig: { responseMimeType: 'application/json', temperature: 0 }
+    }, { label: 'Gemini surroundings', timeoutMs: 12_000, signal: AbortSignal.timeout(12_000) });
+    return JSON.parse(geminiText(json));
+  } catch { return null; }
+}
+
+/**
+ * Paint new scenery around the picture. The original pixels are pasted back, only their edge is blended.
+ * Each result is measured (moved picture, leftover blur, visible seam); a bad one is retried.
+ */
+async function outpaint(id, image, target) {
+  // Growing all four sides at once makes Klein zoom in (seen in every live trial), so that takes two rounds.
+  // The short direction goes first: very wide or tall canvases make the model zoom too.
+  const passes = target !== 'all' ? [target] : image.width >= image.height ? ['vertical', 'horizontal'] : ['horizontal', 'vertical'];
+  outpaintLayout(image.width, image.height, target); // reject a bad target before paying
+  let current = image.png;
+  let costUsd = 0;
+  let latencyMs = 0;
+  let warning = '';
+  const place = { left: 0, top: 0 }; // where the visitor's picture sits in the result
+  for (const pass of passes) {
+    const size = await sharp(current).metadata();
+    const layout = outpaintLayout(size.width, size.height, pass);
+    const wide = withOverscan(layout);
+    const canvas = toDataUri(await outpaintCanvas(current, wide));
+    const prompt = outpaintPrompt(layout, await describeSurroundings(id, current, layout));
+    let best = null;
+    const started = Date.now();
+    for (let attempt = 0; attempt < OUTPAINT_TRIES && !(best && (best.clean || Date.now() - started > OUTPAINT_PATIENCE_MS)); attempt += 1) {
+      let run;
+      try {
+        run = await withRunwareBudget(id, ESTIMATE.extend, `outpaint ${pass}`, async () => ({
+          // Pinning the picture stops zooming but tends to leave a visible panel, so it alternates.
+          result: await runware().redrawWithKlein(canvas, prompt, { maxSide: OUTPAINT_MAX_SIDE, keep: attempt % 2 ? outpaintKeep(wide, size.width, size.height) : undefined })
+        }));
+        failIfNot(run.result);
+      } catch (error) {
+        if (best || current !== image.png) break; // keep what is already paid for
+        throw error;
+      }
+      costUsd += run.costUsd;
+      latencyMs += run.result.metrics.latencyMs;
+      const finished = await finishOutpaint(current, Buffer.from((await adapterImage(run.result)).split(',')[1], 'base64'), wide, layout);
+      // Measured first (free); a long straight edge beside the picture can be a door frame,
+      // so Gemini decides there. Above or below, live trials showed only real seams, which Gemini sometimes let pass.
+      let clean = finished.usable && finished.filled && !finished.suspicious;
+      if (!clean && layout.left && finished.usable && finished.filled) {
+        try { spendGemini(id); clean = await extensionLooksGood(config.geminiKey, finished.png); } catch { /* no second opinion: try again */ }
+      }
+      console.log(`[outpaint] ${pass} #${attempt + 1} usable=${finished.usable} seam=${finished.seam} detail=${finished.detail} clean=${clean}`);
+      const flaw = result => (result.clean ? 0 : 1) + (result.filled ? 0 : 1) + result.seam / 10;
+      const candidate = { ...finished, clean };
+      if (candidate.usable && (!best || flaw(candidate) < flaw(best))) best = candidate;
+    }
+    if (!best) {
+      if (current === image.png) throw httpError(422, `Model vẽ lệch so với ảnh gốc ở cả ${OUTPAINT_TRIES} lần thử nên kết quả bị loại (vẫn tốn khoảng $0.01). Hãy thử hướng hoặc tỉ lệ khác.`);
+      warning = `Mới nới được ${pass === 'vertical' ? 'hai bên: chiều dọc' : 'trên và dưới: chiều ngang'} bị lệch ở mọi lần thử nên đã bỏ.`;
+      break;
+    }
+    if (!best.clean) warning = 'Còn thấy vết nối hoặc phần mờ ở cảnh mới sau khi đã thử lại. Hãy xem kỹ trước khi áp dụng.';
+    current = best.png;
+    place.left += layout.left;
+    place.top += layout.top;
+  }
+  const size = await sharp(current).metadata();
+  // Same frame as the result, so the before/after slider lines up.
+  const source = await sharp({ create: { width: size.width, height: size.height, channels: 3, background: '#2a2d3a' } }).composite([{ input: image.png, ...place }]).png().toBuffer();
+  return { image: toDataUri(current), source: toDataUri(source), ai: 'edited', warning, costUsd, latencyMs, model: 'FLUX.3 Klein (vẽ tiếp khung)' };
 }
 
 /** One edit-tab tool on the current image. Returns { image?, text?, costUsd, latencyMs, model }. */
@@ -175,12 +264,12 @@ async function runTool(id, tool, image, options = {}) {
       return regionInpaint(id, image, options.regions, options.instruction);
     case 'style': {
       const style = TRANSFER_STYLES.includes(options.style) ? options.style : 'anime';
-      return cloud(ESTIMATE.style, `style ${style}`, () => runware().styleTransfer(image.dataUri, style));
+      return { ...await cloud(ESTIMATE.style, `style ${style}`, () => runware().styleTransfer(image.dataUri, style)), ai: 'edited' };
     }
     case 'replaceBackground': {
       const prompt = await english(id, String(options.prompt || '').slice(0, 300));
       if (!prompt) throw httpError(400, 'Hãy mô tả nền mới.');
-      return cloud(ESTIMATE.replaceBackground, 'replaceBackground', () => runware().replaceBackground(image.dataUri, prompt));
+      return { ...await cloud(ESTIMATE.replaceBackground, 'replaceBackground', () => runware().replaceBackground(image.dataUri, prompt)), ai: 'edited' };
     }
     case 'edges':
       return cloud(ESTIMATE.edges, 'edges', () => runware().detectEdges(image.dataUri, 'canny'));
@@ -193,8 +282,10 @@ async function runTool(id, tool, image, options = {}) {
       return { ...outcome, image: undefined, svg: outcome.text && outcome.text.includes('<svg') ? outcome.text : undefined, text: undefined };
     }
     case 'extend': {
-      const direction = ['all', 'horizontal', 'vertical'].includes(options.direction) ? options.direction : 'all';
-      return sharpResult('Sharp: mở rộng khung bằng viền màu (cơ bản)', () => imageProcessor.extendCanvas(image.png, direction));
+      const direction = String(options.direction || 'all');
+      if (options.fill !== 'border') return outpaint(id, image, direction);
+      const simple = ['all', 'horizontal', 'vertical'].includes(direction) ? direction : 'all';
+      return sharpResult('Sharp: mở rộng khung bằng viền màu (cơ bản)', () => imageProcessor.extendCanvas(image.png, simple));
     }
     case 'recolor':
       throw httpError(400, 'Đổi màu chọn lọc cần model ONNX chạy trên máy nên chưa có trên web. Hãy dùng FLUX.3: khoanh vùng, chọn Sửa và ghi màu mới.');
@@ -207,7 +298,7 @@ async function apiTool(req, res, id) {
   const body = await readJson(req, 15 * MB);
   const image = await decodeImage(body.image);
   const result = await runTool(id, String(body.tool || ''), image, body.options || {});
-  sendJson(res, 200, { ...result, source: image.dataUri, usage: usageView(id) });
+  sendJson(res, 200, { source: image.dataUri, ...result, usage: usageView(id) });
 }
 
 async function apiDetect(req, res, id) {
@@ -220,17 +311,44 @@ async function apiDetect(req, res, id) {
   sendJson(res, 200, { regions: result.regions, latencyMs: result.latencyMs, usage: usageView(id) });
 }
 
+/** Gemini compares before and after and says, per region, whether the request was met. */
+async function apiCheck(req, res, id) {
+  const body = await readJson(req, 25 * MB);
+  let regions;
+  try { regions = validateFluxRegions(body.regions); } catch (error) { throw httpError(400, error.message); }
+  const before = await decodeImage(body.before);
+  const after = await decodeImage(body.after);
+  spendGemini(id);
+  let result;
+  try { result = await checkEdit(config.geminiKey, before.png, after.png, regions, String(body.instruction || '').slice(0, 500), { signal: AbortSignal.timeout(40_000) }); } catch (error) {
+    console.log(`[check] ${error.message}`);
+    throw httpError(503, 'Gemini đang bận. Kết quả sửa ảnh vẫn dùng được, bạn hãy tự xem lại trước khi áp dụng.');
+  }
+  sendJson(res, 200, { ...result, usage: usageView(id) });
+}
+
 // ---------- Dev Tools (Sharp is free; OCR and Image→Code use Gemini) ----------
 const DEV_MAX_SIDE = 4096;
 async function compressOne(image, { format, quality, maxWidth }) {
   const fmt = ['webp', 'avif', 'jpeg', 'png'].includes(format) ? format : 'webp';
   const q = Number.isInteger(quality) ? Math.min(100, Math.max(30, quality)) : 80;
   const width = Number.isInteger(maxWidth) && maxWidth > 0 ? Math.min(maxWidth, DEV_MAX_SIDE) : undefined;
+  const mime = { webp: 'image/webp', avif: 'image/avif', jpeg: 'image/jpeg', png: 'image/png' };
+  const before = await sharp(image.original).metadata();
+  let pipeline = sharp(image.png);
+  if (width) pipeline = pipeline.resize({ width, withoutEnlargement: true });
   // JPEG has no alpha: flatten transparent pixels onto white instead of Sharp's default black.
-  const source = fmt === 'jpeg' ? await sharp(image.png).flatten({ background: '#ffffff' }).toBuffer() : image.png;
-  const buffer = await imageProcessor.processImage(source, { format: fmt, quality: q, width });
-  const mime = { webp: 'image/webp', avif: 'image/avif', jpeg: 'image/jpeg', png: 'image/png' }[fmt];
-  return { buffer, mime, ext: fmt === 'jpeg' ? 'jpg' : fmt, format: fmt, quality: q };
+  if (fmt === 'jpeg') pipeline = pipeline.flatten({ background: '#ffffff' });
+  // Keep the AI provenance note (XMP) that the page wrote into the source file.
+  if (before.xmp && before.xmp.length < 64 * 1024 && before.xmp.includes('digitalsourcetype')) pipeline = pipeline.withXmp(before.xmp.toString('utf8'));
+  const encode = { webp: { quality: q, effort: 4 }, avif: { quality: q, effort: 4 }, jpeg: { quality: q, mozjpeg: true }, png: { quality: q, compressionLevel: 9 } };
+  const buffer = await pipeline[fmt](encode[fmt]).toBuffer();
+  // Already well-compressed pictures can grow when re-encoded: then the original file is the better answer.
+  const shrunk = width && before.width > width;
+  if (!shrunk && buffer.length >= image.original.length && mime[before.format]) {
+    return { buffer: image.original, mime: mime[before.format], ext: before.format === 'jpeg' ? 'jpg' : before.format, format: before.format, quality: q, kept: true };
+  }
+  return { buffer, mime: mime[fmt], ext: fmt === 'jpeg' ? 'jpg' : fmt, format: fmt, quality: q, kept: false };
 }
 
 async function apiCompress(req, res, id) {
@@ -241,7 +359,8 @@ async function apiCompress(req, res, id) {
   sendJson(res, 200, {
     file: toDataUri(result.buffer, result.mime), fileName: `pixel-pilot.${result.ext}`,
     beforeBytes: image.originalBytes, afterBytes: result.buffer.length, width: meta.width, height: meta.height,
-    summary: compressionSummary(image.originalBytes, result.buffer.length), usage: usageView(id)
+    kept: result.kept,
+    summary: result.kept ? `Giữ nguyên tệp gốc: nén lại sang ${body.format || 'webp'} sẽ không nhỏ hơn` : compressionSummary(image.originalBytes, result.buffer.length), usage: usageView(id)
   });
 }
 
@@ -286,7 +405,7 @@ async function apiBatch(req, res, id) {
       const image = await decodeImage(file.image, DEV_MAX_SIDE);
       const result = await compressOne(image, body);
       outputs.push({ path: `${name}.${result.ext}`, buffer: result.buffer });
-      manifest.push({ input: file.name, output: `${name}.${result.ext}`, beforeBytes: image.originalBytes, afterBytes: result.buffer.length, status: 'ok' });
+      manifest.push({ input: file.name, output: `${name}.${result.ext}`, beforeBytes: image.originalBytes, afterBytes: result.buffer.length, status: 'ok', keptOriginal: result.kept });
     } catch (error) {
       manifest.push({ input: file.name, status: 'error', error: error.message });
     }
@@ -301,6 +420,7 @@ module.exports = {
     '/api/generate': apiGenerate,
     '/api/tool': apiTool,
     '/api/detect': apiDetect,
+    '/api/check': apiCheck,
     '/api/compress': apiCompress,
     '/api/icons': apiIcons,
     '/api/ocr': apiOcr,
@@ -314,6 +434,6 @@ module.exports = {
     const body = await readJson(req, 15 * MB);
     const image = await decodeImage(body.image);
     const result = await fluxEdit(id, image, body.regions, body.instruction);
-    sendJson(res, 200, { ...result, source: image.dataUri, usage: usageView(id) });
+    sendJson(res, 200, { source: image.dataUri, ...result, usage: usageView(id) });
   }
 };

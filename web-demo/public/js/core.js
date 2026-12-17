@@ -1,4 +1,6 @@
 // Shared state, server calls, image loading, preview/apply and history for every tab.
+import { markPng, readProvenance } from './provenance.js';
+
 export const $ = id => document.getElementById(id);
 
 export const state = {
@@ -7,8 +9,9 @@ export const state = {
   providers: {},
   image: null,      // working image sent to models (scaled to usage.maxSide)
   full: null,       // same picture at full resolution, for Dev Tools
+  ai: '',           // '' | 'generated' | 'edited': written into every exported file
   busy: false,
-  history: [],      // { image, full, label }
+  history: [],      // { image, full, label, ai }
   pending: null     // preview waiting for Áp dụng / Bỏ qua
 };
 try { state.code = sessionStorage.getItem('pp-demo-code') || ''; } catch { /* storage may be blocked */ }
@@ -106,22 +109,30 @@ export function readFile(file) {
 }
 
 /** Put a picture on the stage. original: the untouched upload, kept for Dev Tools byte counts. */
-export async function setImage(src, { label = 'Ảnh gốc', original = null, record = true } = {}) {
+export async function setImage(src, { label = 'Ảnh gốc', original = null, record = true, ai = original ? readProvenance(original) : '' } = {}) {
   const loaded = await loadImage(src);
+  state.ai = ai;
   state.image = loaded.image;
-  state.full = original || loaded.full;
+  state.full = original || markPng(loaded.full, ai);
   $('photo').src = state.image;
   $('empty').hidden = true;
   $('frame').hidden = false;
   $('downloadCurrent').hidden = false;
-  $('downloadCurrent').href = state.full;
+  showCurrentFile();
   if (record) pushHistory(label);
   hidePreview();
   emit('image');
 }
 
+/** Download link of the current picture, and whether it carries the AI note. */
+function showCurrentFile() {
+  $('downloadCurrent').href = state.full;
+  $('aiNote').hidden = !state.ai;
+  $('aiNote').textContent = state.ai === 'generated' ? 'Ảnh do AI tạo' : 'Có phần do AI sửa';
+}
+
 function pushHistory(label) {
-  state.history.unshift({ image: state.image, full: state.full, label });
+  state.history.unshift({ image: state.image, full: state.full, label, ai: state.ai });
   state.history = state.history.slice(0, 16);
   renderHistory();
 }
@@ -133,8 +144,9 @@ export async function undoImage() {
   state.history.splice(index, 1);
   state.image = previous.image;
   state.full = previous.full;
+  state.ai = previous.ai;
   $('photo').src = previous.image;
-  $('downloadCurrent').href = previous.full;
+  showCurrentFile();
   hidePreview();
   renderHistory();
   emit('image');
@@ -154,8 +166,9 @@ function renderHistory() {
     button.addEventListener('click', async () => {
       state.image = item.image;
       state.full = item.full;
+      state.ai = item.ai;
       $('photo').src = item.image;
-      $('downloadCurrent').href = item.full;
+      showCurrentFile();
       hidePreview();
       emit('image');
       toast(`Đã quay lại: ${item.label}`, true);
@@ -166,8 +179,14 @@ function renderHistory() {
 }
 
 // ---------- preview / apply ----------
-export function showPreview({ before, after, title = 'Xem trước', meta = '', detail = '', label = 'Kết quả' }) {
-  state.pending = { after, label };
+export function showPreview({ before, after, title = 'Xem trước', meta = '', detail = '', label = 'Kết quả', ai = '', rawAfter = '', regionEdit = null }) {
+  // A picture stays "AI" after any later edit, so the note survives rotating or sharpening it.
+  const origin = state.ai === 'generated' || ai === 'generated' ? 'generated' : ai || state.ai;
+  const marked = markPng(after, origin);
+  state.pending = { after: marked, label, ai: origin, kept: marked, raw: rawAfter && markPng(rawAfter, origin), regionEdit };
+  $('keepWrap').hidden = !rawAfter;
+  $('keepOutside').checked = true;
+  $('check').hidden = true;
   $('afterImg').onload = () => {
     const img = $('afterImg');
     const ratio = img.naturalWidth / img.naturalHeight;
@@ -176,7 +195,7 @@ export function showPreview({ before, after, title = 'Xem trước', meta = '', 
   $('beforeImg').src = before || after;
   $('afterImg').src = after;
   $('beforeImg').hidden = !before;
-  $('downloadResult').href = after;
+  $('downloadResult').href = marked;
   $('resultTitle').textContent = title;
   $('resultMeta').textContent = meta;
   $('resultPrompt').textContent = detail;
@@ -194,11 +213,17 @@ export function initCore() {
   $('slider').addEventListener('input', () => $('compare').style.setProperty('--pos', `${$('slider').value}%`));
   $('applyResult').addEventListener('click', async () => {
     if (!state.pending) return;
-    const { after, label } = state.pending;
-    await setImage(after, { label });
+    const { after, label, ai } = state.pending;
+    await setImage(after, { label, ai });
     toast('Đã áp dụng. Có thể tiếp tục chỉnh sửa trên ảnh này.', true);
   });
   $('discardResult').addEventListener('click', hidePreview);
+  $('keepOutside').addEventListener('change', () => {
+    if (!state.pending || !state.pending.raw) return;
+    state.pending.after = $('keepOutside').checked ? state.pending.kept : state.pending.raw;
+    $('afterImg').src = state.pending.after;
+    $('downloadResult').href = state.pending.after;
+  });
 
   $('file').addEventListener('change', async () => {
     const file = $('file').files[0];

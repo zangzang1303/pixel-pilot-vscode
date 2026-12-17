@@ -5,13 +5,23 @@ Bản dùng thử trên trình duyệt cho giảng viên và nhóm, có ba tab c
 | Tab | Chức năng trên web |
 |---|---|
 | **Sinh ảnh** | Prompt tiếng Việt hoặc tiếng Anh (Gemini dịch), preset phong cách, kích thước, 1–4 ảnh, giữ seed, lịch sử prompt; FLUX.1 schnell trên Runware |
-| **Chỉnh sửa** | FLUX.3 Klein nhiều vùng (Sửa / Di chuyển / Xoá) và Inpaint theo vùng; tự tìm vùng bằng Gemini; xoá nền, upscale ×2/×4, thay nền, style, vectorize SVG, edges, depth, caption (Runware); enhance, extend (Sharp, miễn phí); xem trước/sau, lịch sử, tải về |
+| **Chỉnh sửa** | FLUX.3 Klein nhiều vùng (Sửa / Di chuyển / Xoá) và Inpaint theo vùng; tự tìm vùng bằng Gemini; xoá nền, upscale ×2/×4, thay nền, style, vectorize SVG, edges, depth, caption (Runware); vẽ tiếp khung ảnh (outpaint, FLUX.3 Klein); enhance và thêm viền (Sharp, miễn phí); chỉnh nhanh trong trình duyệt (sáng, tương phản, bão hoà, ấm, cắt, xoay, lật); xem trước/sau, lịch sử, tải về |
 | **Dev Tools** | Nén WebP/AVIF/PNG/JPEG kèm bảng so sánh; bộ icon (favicon, PWA, iOS, Android) dạng zip kèm thẻ HTML; Image→Code (React/HTML/Vue + Tailwind) có xem trước trong iframe sandbox; OCR; xử lý hàng loạt tối đa 10 ảnh ra zip |
 | **Copilot** (khung chat bên phải, trên điện thoại là tấm trượt) | Trò chuyện nhiều lượt bằng tiếng Việt: hỏi lại khi thiếu thông tin ("đổi màu cái ghế" → chọn màu), hiểu "mạnh hơn", "xoá nó đi", "làm lại", "hoàn tác", "@vùng 1 thành chậu cây". Luôn cho duyệt kế hoạch và chi phí trước khi chạy |
 
 Server dùng lại đúng code đã build của extension (`out/`): RunwareAdapter, ImageProcessor, RegionDetector, lõi hội thoại Copilot (`out/services/copilot/dialog`), các prompt Gemini (`visionTasks`), preset icon. Có hai việc chỉ làm được trong extension: chạy model cục bộ (engine Local/ONNX, ví dụ đổi màu recolor) và chèn kết quả vào mã nguồn trong workspace.
 
-Chi phí đo thật trên Runware (ảnh 1024px): sinh ảnh $0.001; xoá nền $0.0006; upscale ×2 $0.0006; FLUX.3 Klein $0.0036; inpaint $0.0015; thay nền / style $0.001; depth $0.0013; caption $0.0074; vectorize $0.01. Gemini đang dùng gói miễn phí.
+Chi phí đo thật trên Runware (ảnh 1024px): sinh ảnh $0.001; xoá nền $0.0006; upscale ×2 $0.0006; FLUX.3 Klein $0.0024–0.0036 mỗi lần vẽ (vẽ tiếp khung cần 1–4 lần); inpaint $0.0015; thay nền / style $0.001; depth $0.0013; caption $0.0074; vectorize $0.01. Gemini đang dùng gói miễn phí.
+
+## Kiểm soát kết quả AI
+
+- **Giữ nguyên ngoài vùng:** FLUX vẽ lại cả ảnh nên phần ngoài vùng chọn cũng đổi nhẹ. Server dán lại điểm ảnh gốc ở ngoài vùng và báo phần trăm đã trả lại; có thể tắt để lấy bản thô.
+- **Gemini kiểm tra sau khi sửa** (`/api/check`): so ảnh trước và sau với từng yêu cầu, trả về Đạt / Chưa đạt kèm lý do và nút chạy lại. Đây là ý kiến tham khảo, không tự chạy lại.
+- **Vẽ tiếp khung:** ảnh gốc được dán lại nguyên vẹn ở giữa. Server đo độ lệch, vết nối, độ chi tiết; ca nghi ngờ thì hỏi Gemini; thử tối đa 3 lần mỗi chiều rồi cảnh báo nếu vẫn chưa sạch.
+- **Nhãn AI:** ảnh do AI sinh hoặc sửa được ghi `DigitalSourceType` (IPTC) trong XMP, giữ lại khi nén. Đây là lời khai trong metadata, không phải chữ ký số, và có thể bị xoá.
+- **Nén không làm file to lên:** nếu bản nén không nhỏ hơn thì trả lại file gốc.
+
+Đo lại bằng `node scripts/benchmark-web-edit.cjs keep|check|outpaint` (`keep` miễn phí, `check` dùng Gemini, `outpaint` tốn khoảng $0.05); kết quả ở `benchmark/web-edit-2026-12-17/`.
 
 ## Bảo vệ key và ngân sách
 
@@ -62,7 +72,7 @@ Lưu ý bản miễn phí của Render: server ngủ sau khoảng 15 phút khôn
 
 ```powershell
 npm run compile
-node --test test/webDemo.test.cjs
+node --test test/webDemo.test.cjs test/webImaging.test.cjs
 ```
 
 Test khởi động server với key giả và bỏ qua `.env` (`DEMO_NO_DOTENV=1`), nên không bao giờ gọi Runware hay Gemini thật. Test kiểm tra CSP, chặn đọc file ngoài `public/`, bắt buộc mã truy cập, khoá IP khi đoán mã, kiểm tra vùng và ảnh trước khi gọi provider, các công cụ Sharp (nén, icon zip, enhance, batch), hội thoại Copilot nhiều lượt (hỏi lại, `@vùng`, kế hoạch chỉ chạy một lần và chỉ trong phiên của mình) và câu từ chối.

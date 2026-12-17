@@ -801,6 +801,34 @@ export class RunwareAdapter implements IAIProvider {
   }
 
   /**
+   * Redraw one reference picture from a full prompt with FLUX.3 Klein (used for outpainting).
+   * maxSide caps the paid request; keep pins one part of the picture to its place; the result is resized back to the input size.
+   */
+  public async redrawWithKlein(imageInput: string, prompt: string, options: { maxSide?: number; keep?: { id: string; description: string; box: FluxBox }; signal?: AbortSignal } = {}): Promise<AIResult> {
+    try {
+      const img = this.normalizeImageInput(imageInput);
+      const { fields, size } = await this.wholeImageFields(img);
+      if (!size) throw new Error('Không đọc được kích thước ảnh nguồn.');
+      const taskUUID = crypto.randomUUID();
+      const { data, latencyMs } = await this.dispatchTasks([{
+        taskType: 'imageInference', taskUUID, positivePrompt: prompt, ...fields,
+        ...fluxKleinRequestSize(size.sourceWidth, size.sourceHeight, options.maxSide),
+        ...(options.keep ? { settings: { boundingBoxes: [{ id: options.keep.id, description: options.keep.description, referenceIndex: 0,
+          sourceBox: options.keep.box, targetBox: options.keep.box }] } } : {}),
+        outputFormat: 'JPG', outputQuality: 95, outputType: 'dataURI'
+      }], options.signal, 120_000);
+      if (options.signal?.aborted) throw new Error('Provider request cancelled.');
+      const result = this.selectTaskResult(data, taskUUID);
+      const output = this.extractImageOutput(result);
+      if (!output) throw new Error('Runware không trả về ảnh kết quả.');
+      return { success: true, outputImageUri: await this.restoreSeedSize(output, size, options.signal),
+        metrics: { model: FLUX_KLEIN_MODEL, latencyMs, ...this.reportedCostMetrics(result) } };
+    } catch (err: any) {
+      return { success: false, error: err.message || String(err), metrics: { model: FLUX_KLEIN_MODEL, latencyMs: 0, costStatus: 'unknown' } };
+    }
+  }
+
+  /**
    * 10. AI Style Transfer (Anime, 3D Pixar, Pixel Art, Cyberpunk, Oil Painting, Sketch)
    */
   public async styleTransfer(imageInput: string, style: string, customPrompt?: string): Promise<AIResult> {
