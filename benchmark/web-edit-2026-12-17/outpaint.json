@@ -1,0 +1,82 @@
+[
+ {
+  "name": "room",
+  "direction": "16:9",
+  "from": "1024x768",
+  "to": "1365x768",
+  "seconds": 9,
+  "costUsd": 0.0024,
+  "warning": "",
+  "file": "room-16x9.jpg"
+ },
+ {
+  "name": "room",
+  "direction": "1:1",
+  "from": "1024x768",
+  "to": "1024x1024",
+  "seconds": 18.8,
+  "costUsd": 0.0048,
+  "warning": "",
+  "file": "room-1x1.jpg"
+ },
+ {
+  "name": "room",
+  "direction": "all",
+  "from": "1024x768",
+  "to": "1536x1152",
+  "seconds": 32.8,
+  "costUsd": 0.0108,
+  "warning": "",
+  "file": "room-all.jpg"
+ },
+ {
+  "name": "person",
+  "direction": "1:1",
+  "from": "768x1024",
+  "to": "1024x1024",
+  "seconds": 8.5,
+  "costUsd": 0.0024,
+  "warning": "",
+  "file": "person-1x1.jpg"
+ },
+ {
+  "name": "person",
+  "direction": "vertical",
+  "from": "768x1024",
+  "to": "768x1536",
+  "seconds": 11.9,
+  "costUsd": 0.0024,
+  "warning": "",
+  "file": "person-vertical.jpg"
+ },
+ {
+  "name": "person",
+  "direction": "all",
+  "from": "768x1024",
+  "to": "1152x1536",
+  "seconds": 23.6,
+  "costUsd": 0.0072,
+  "warning": "",
+  "file": "person-all.jpg"
+ },
+ {
+  "name": "lighthouse",
+  "direction": "16:9",
+  "from": "1024x768",
+  "to": "1365x768",
+  "seconds": 8.3,
+  "costUsd": 0.0024,
+  "warning": "",
+  "file": "lighthouse-16x9.jpg"
+ },
+ {
+  "name": "lighthouse",
+  "direction": "4:5",
+  "from": "1024x768",
+  "to": "1024x1280",
+  "seconds": 10.7,
+  "costUsd": 0.0036,
+  "warning": "",
+  "file": "lighthouse-4x5.jpg"
+ }
+]

@@ -1,0 +1,58 @@
+[
+ {
+  "name": "01-doi-mau",
+  "variant": "after",
+  "outsidePct": 73.8,
+  "changedByModelPct": 5.1,
+  "changedAfterKeepPct": 0,
+  "ms": 151
+ },
+ {
+  "name": "02-doi-chat-lieu",
+  "variant": "after",
+  "outsidePct": 81.9,
+  "changedByModelPct": 1.5,
+  "changedAfterKeepPct": 0,
+  "ms": 138
+ },
+ {
+  "name": "03-nhieu-doi-tuong",
+  "variant": "after",
+  "outsidePct": 58.3,
+  "changedByModelPct": 2.5,
+  "changedAfterKeepPct": 0,
+  "ms": 132
+ },
+ {
+  "name": "04-di-chuyen",
+  "variant": "after",
+  "outsidePct": 91.9,
+  "changedByModelPct": 1.8,
+  "changedAfterKeepPct": 0,
+  "ms": 122
+ },
+ {
+  "name": "05-xoa",
+  "variant": "after-v2",
+  "outsidePct": 75.2,
+  "changedByModelPct": 2.1,
+  "changedAfterKeepPct": 0,
+  "ms": 123
+ },
+ {
+  "name": "06-ket-hop-3-che-do",
+  "variant": "after-v2",
+  "outsidePct": 50.3,
+  "changedByModelPct": 2.5,
+  "changedAfterKeepPct": 0,
+  "ms": 116
+ },
+ {
+  "name": "07-trang-phuc-anh-doc",
+  "variant": "after",
+  "outsidePct": 67.6,
+  "changedByModelPct": 0.2,
+  "changedAfterKeepPct": 0,
+  "ms": 119
+ }
+]

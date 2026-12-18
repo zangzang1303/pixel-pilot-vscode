@@ -42,7 +42,7 @@ Nếu Runware hoặc Gemini lỗi trong lúc demo: thông báo lỗi tiếng Vi�
 
 **FLUX.3 Klein có giữ nguyên phần ngoài khung không?** Không bảo đảm từng pixel: bounding box hướng dẫn model chứ không phải mask cứng. Vì vậy luôn có bước preview trước/sau. Trong 8 case live, vùng ngoài box gần như giữ nguyên khi nhìn bằng mắt.
 
-**Sao lần đầu xoá không được?** Prompt mệnh lệnh ("Remove `<lamp>`") bị Klein bỏ qua. Đổi sang mô tả kết quả cuối ("`<lamp>` is gone…") thì xoá sạch. Cách viết này đã có unit test khoá lại.
+**Sao viết prompt theo trạng thái cuối, không ra lệnh "Remove"?** Đó là cách viết nhóm chọn cho vùng xoá ("`<lamp>` is gone…"). Xem lại ảnh đã lưu thì prompt mệnh lệnh cũng xoá được đèn và tranh; khác biệt nhìn thấy được là màu ghế ở ca kết hợp sát yêu cầu hơn sau khi viết lại. Cách viết này có unit test khoá lại.
 
 **Gemini khoanh sai thì sao?** Với đối tượng có trong ảnh, các lần đo đều khoanh đúng (IoU 0.69–0.96). Với đối tượng không có trong ảnh, 3/12 lượt bị khoanh nhầm. Vì vậy Copilot không bao giờ tự chạy FLUX mà luôn để người dùng duyệt khung.
 

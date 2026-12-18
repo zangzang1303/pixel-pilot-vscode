@@ -3,13 +3,13 @@ import { $, state, api, toast, guarded, showPreview, money, seconds } from './co
 
 const LABELS = {
   removeBackground: 'Tách nền', upscale: 'Phóng to', enhance: 'Tăng nét', style: 'Đổi phong cách', replaceBackground: 'Thay nền',
-  caption: 'Mô tả ảnh', edges: 'Dò biên', depth: 'Bản đồ độ sâu', vectorize: 'Chuyển SVG', extend: 'Mở rộng khung'
+  caption: 'Mô tả ảnh', edges: 'Dò biên', depth: 'Bản đồ độ sâu', vectorize: 'Chuyển SVG', extend: 'Vẽ tiếp khung'
 };
 
 async function runTool(tool, options = {}) {
   if (!state.image) { toast('Mở ảnh trước.'); return; }
   const label = LABELS[tool] + (tool === 'upscale' ? ` ×${options.factor}` : '');
-  await guarded(`${label}…`, async () => {
+  await guarded(tool === 'extend' ? 'FLUX.3 đang vẽ tiếp khung… khoảng 15–40 giây, tự thử lại nếu chưa đạt' : `${label}…`, async () => {
     const data = await api('/api/tool', { tool, image: state.image, options });
     const meta = `${data.model || ''} · ${seconds(data.latencyMs)} · ${money(data.costUsd)}`;
     $('toolText').hidden = true;
@@ -31,7 +31,8 @@ async function runTool(tool, options = {}) {
       return;
     }
     if (!data.image) { toast(`${label} không trả về ảnh.`); return; }
-    showPreview({ before: data.source, after: data.image, title: label, meta, label });
+    showPreview({ before: data.source, after: data.image, ai: data.ai, title: label, meta, detail: data.warning || '', label });
+    if (data.warning) toast(data.warning);
   });
 }
 
@@ -40,6 +41,7 @@ export function initEdit() {
     const tool = button.dataset.tool;
     if (tool === 'upscale') runTool(tool, { factor: Number(button.dataset.factor) });
     else if (tool === 'style') runTool(tool, { style: $('styleName').value });
+    else if (tool === 'extend') runTool(tool, { direction: $('extendTarget').value });
     else if (tool === 'replaceBackground') {
       const prompt = $('bgPrompt').value.trim();
       if (!prompt) { toast('Hãy mô tả nền mới.'); $('bgPrompt').focus(); return; }

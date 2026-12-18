@@ -221,3 +221,13 @@ table.mini td:last-child { white-space: nowrap; text-align: right; }
 }
 
 .tools .badge { flex: none; }
+
+.check-line { display: flex; gap: 8px; align-items: center; min-height: 40px; font-size: 14px; cursor: pointer; }
+.check-line input, .panel .check-line input { width: 18px; height: 18px; min-height: 0; margin: 0; flex: none; accent-color: var(--accent); }
+.result .check { display: grid; gap: 4px; justify-items: start; margin-top: 6px; padding: 10px 12px; font-size: 14px; white-space: normal; cursor: default; border: 1px solid var(--line); border-radius: 9px; background: var(--card); }
+.result .check p { margin: 0; }
+.result .check .verdict { font-weight: 600; }
+.result .check.ok { border-color: #3ccf8e; }
+.result .check.warn { border-color: var(--warm); }
+.result .check.bad { border-color: var(--danger); }
+.badge.ai { background: #3a2f12; color: var(--warm); }

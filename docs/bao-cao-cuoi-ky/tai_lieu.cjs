@@ -1,5 +1,5 @@
 /** Tài liệu tham khảo. s: khoá sắp xếp ABC (họ tác giả đầu hoặc tên cơ quan); t: nội dung theo mẫu PL04. Chỉ mục được trích mới in ra. */
-const web = (s, t, u) => ({ s, t: `${t}, ${u}, truy cập ngày 16/12/2026.` });
+const web = (s, t, u, ngay = '16/12/2026') => ({ s, t: `${t}, ${u}, truy cập ngày ${ngay}.` });
 module.exports = {
   adobe: web('Adobe', 'Adobe, “Work with AI Assistant”, *Photoshop on desktop Help*', 'https://helpx.adobe.com/photoshop/desktop/use-ai-assistant/work-with-ai-assistant.html'),
   berlage: { s: 'Berlage', t: 'Berlage T., “A selective undo mechanism for graphical user interfaces based on command objects”, *ACM Transactions on Computer-Human Interaction*, Vol. 1(3), 1994, pp. 269-294.' },
@@ -17,6 +17,7 @@ module.exports = {
   cfg: { s: 'Ho B', t: 'Ho J., Salimans T., “Classifier-free diffusion guidance”, 2022, arXiv:2207.12598.' },
   horvitz: { s: 'Horvitz', t: 'Horvitz E., “Principles of mixed-initiative user interfaces”, *Proceedings of the SIGCHI Conference on Human Factors in Computing Systems*, 1999, pp. 159-166.' },
   imagegen: web('ImageGen', 'ImageGen, *Visual Studio Marketplace*', 'https://marketplace.visualstudio.com/items?itemName=marquaye.vscode-imagegen'),
+  iptc: web('IPTC', 'IPTC, “Digital Source Type”, *IPTC NewsCodes*', 'https://cv.iptc.org/newscodes/digitalsourcetype/', '17/12/2026'),
   modnet: { s: 'Ke', t: 'Ke Z., Sun J., Li K., Yan Q., Lau R. W. H., “MODNet: Real-time trimap-free portrait matting via objective decomposition”, *Proceedings of AAAI*, 2022, arXiv:2011.11961.' },
   sam: { s: 'Kirillov', t: 'Kirillov A., Mintun E., Ravi N., Mao H., Rolland C., Gustafson L., Xiao T., Whitehead S., Berg A. C., Lo W.-Y., Dollár P., Girshick R., “Segment anything”, *Proceedings of ICCV*, 2023, arXiv:2304.02643.' },
   pope: { s: 'Li Yifan', t: 'Li Y., Du Y., Zhou K., Wang J., Zhao W. X., Wen J.-R., “Evaluating object hallucination in large vision-language models”, *Proceedings of EMNLP*, 2023, arXiv:2305.10355.' },

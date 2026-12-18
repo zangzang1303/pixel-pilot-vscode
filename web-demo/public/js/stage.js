@@ -1,5 +1,6 @@
 // Region drawing on the stage ([top, left, bottom, right] on a 0–1000 grid) and the FLUX.3 / Inpaint runs.
 import { $, state, api, toast, guarded, showPreview, on, emit, money, seconds } from './core.js';
+import { checkResult, onRerun } from './check.js';
 
 const COLORS = ['#a78bfa', '#22d3ee', '#fbbf24', '#f472b6', '#4ade80'];
 export const MODES = { edit: 'Sửa', move: 'Di chuyển', remove: 'Xoá' };
@@ -151,16 +152,23 @@ export async function runRegions(engine, ids = null) {
   const issue = problems(engine, ids);
   if (issue) { toast(issue); return undefined; }
   const label = engine === 'flux' ? 'FLUX.3 Klein' : 'Inpaint FLUX.1';
-  return guarded(`${label} đang vẽ lại ảnh… khoảng 10–15 giây`, async () => {
+  const sent = payload(ids);
+  const instruction = $('instruction').value.trim();
+  const outcome = await guarded(`${label} đang vẽ lại ảnh… khoảng 10–15 giây`, async () => {
     const data = await api('/api/tool', {
       tool: engine === 'flux' ? 'fluxEdit' : 'inpaint',
       image: state.image,
-      options: { regions: payload(ids), instruction: $('instruction').value.trim() }
+      options: { regions: sent, instruction }
     });
-    showPreview({ before: data.source, after: data.image, title: label, meta: `${seconds(data.latencyMs)} · ${money(data.costUsd)}`, detail: `Gửi tới model: ${data.sent || ''}`, label });
+    const kept = data.rawImage ? ` · Model đã đổi ${String(data.changedPct).replace('.', ',')}% điểm ảnh ngoài vùng, ảnh gốc đã được dán lại${data.changedPct > 10 ? '. Model vẽ lệch nhiều: xem kỹ mép vùng, hoặc bỏ chọn ô giữ nguyên để xem bản thô' : ''}` : '';
+    showPreview({ before: data.source, after: data.image, rawAfter: data.rawImage, ai: data.ai, title: label, meta: `${seconds(data.latencyMs)} · ${money(data.costUsd)}${kept}`, detail: `Gửi tới model: ${data.sent || ''}`, label,
+      regionEdit: { engine, before: data.source, regions: sent, instruction } });
     toast(`Xong trong ${seconds(data.latencyMs)}, chi phí ${money(data.costUsd)}. Bấm Áp dụng để giữ kết quả.`, true);
     return data;
   });
+  // Not awaited: the visitor can already compare or apply while Gemini looks at the result.
+  if (outcome && $('autoCheck').checked) checkResult();
+  return outcome;
 }
 
 export function initStage() {
@@ -196,6 +204,10 @@ export function initStage() {
   $('instruction').addEventListener('input', updateRunState);
   $('clearRegions').addEventListener('click', clearRegions);
   $('runFlux').addEventListener('click', () => runRegions('flux'));
+  onRerun(ids => {
+    if (ids.some(id => !regions.list.some(region => region.id === id))) { toast('Vùng đã bị xoá, hãy khoanh lại.'); return; }
+    runRegions('flux', ids);
+  });
   $('runInpaint').addEventListener('click', () => runRegions('inpaint'));
 
   $('detectForm').addEventListener('submit', async event => {

@@ -93,7 +93,7 @@ async function runBatch() {
       name.textContent = item.input;
       const status = document.createElement('td');
       status.textContent = item.status === 'ok'
-        ? `${(item.beforeBytes / 1024).toFixed(0)} KB → ${(item.afterBytes / 1024).toFixed(0)} KB`
+        ? `${(item.beforeBytes / 1024).toFixed(0)} KB → ${(item.afterBytes / 1024).toFixed(0)} KB${item.keptOriginal ? ' (giữ tệp gốc)' : ''}`
         : `Lỗi: ${item.error}`;
       tr.append(name, status);
       rows.appendChild(tr);

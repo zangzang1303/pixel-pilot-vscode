@@ -35,6 +35,7 @@
       <button class="btn ghost" data-sample="samples/phong-khach.png">Phòng khách</button>
       <button class="btn ghost" data-sample="samples/chan-dung.png">Chân dung</button>
       <span class="spacer"></span>
+      <span class="badge ai" id="aiNote" title="Tệp tải về có ghi chú nguồn gốc AI theo chuẩn IPTC" hidden></span>
       <a class="btn ghost" id="downloadCurrent" download="pixel-pilot.png" hidden>Tải ảnh hiện tại</a>
     </div>
     <div class="stage" id="stage">
@@ -62,6 +63,8 @@
         <span class="tag left">Trước</span><span class="tag right">Sau</span>
         <input type="range" id="slider" min="0" max="100" value="50" aria-label="Kéo để so sánh trước và sau">
       </div>
+      <label class="check-line" id="keepWrap" hidden><input type="checkbox" id="keepOutside" checked> Giữ nguyên ảnh gốc ngoài vùng khoanh</label>
+      <div class="check" id="check" aria-live="polite" hidden></div>
       <p class="muted small" id="resultPrompt"></p>
       <div class="row">
         <button class="btn" id="applyResult">Áp dụng</button>
@@ -136,6 +139,7 @@
           <button class="btn ghost" id="runInpaint" disabled title="Dùng FLUX.1 inpaint theo vùng (không di chuyển được)">Inpaint</button>
           <button class="btn ghost" id="clearRegions" disabled>Xoá vùng</button>
         </div>
+        <label class="check-line"><input type="checkbox" id="autoCheck" checked> Gemini tự kiểm tra kết quả</label>
         <p class="muted small" id="estimate"></p>
       </details>
 
@@ -147,6 +151,40 @@
           <button class="tool" data-tool="upscale" data-factor="4">Phóng to 4x <span class="badge cloud">Cloud</span></button>
           <button class="tool" data-tool="enhance">Tăng nét &amp; tương phản <span class="badge basic">Cơ bản</span></button>
         </div>
+      </details>
+
+      <details class="card group">
+        <summary><h2>Chỉnh nhanh · miễn phí</h2></summary>
+        <label class="range">Sáng <output id="adjBrightOut">0</output><input type="range" id="adjBright" min="-50" max="50" value="0"></label>
+        <label class="range">Tương phản <output id="adjContrastOut">0</output><input type="range" id="adjContrast" min="-50" max="50" value="0"></label>
+        <label class="range">Bão hoà <output id="adjSatOut">0</output><input type="range" id="adjSat" min="-50" max="50" value="0"></label>
+        <label class="range">Ấm / lạnh <output id="adjWarmOut">0</output><input type="range" id="adjWarm" min="-50" max="50" value="0"></label>
+        <div class="row">
+          <button class="btn grow" id="adjApply" disabled>Xem kết quả</button>
+          <button class="btn ghost" id="adjReset" disabled>Đặt lại</button>
+        </div>
+        <div class="inline">
+          <select id="cropRatio" aria-label="Kiểu cắt">
+            <option value="1:1">Cắt 1:1</option><option value="4:5">Cắt 4:5</option><option value="16:9">Cắt 16:9</option><option value="9:16">Cắt 9:16</option><option value="region">Cắt theo vùng đã khoanh</option>
+          </select>
+          <button class="btn ghost" data-quick="crop">Cắt</button>
+        </div>
+        <div class="row">
+          <button class="btn ghost" data-quick="rotate">Xoay 90°</button>
+          <button class="btn ghost" data-quick="flip">Lật ngang</button>
+        </div>
+      </details>
+
+      <details class="card group">
+        <summary><h2>Vẽ tiếp khung · FLUX.3 Klein</h2></summary>
+        <div class="inline">
+          <select id="extendTarget" aria-label="Hướng hoặc tỉ lệ">
+            <option value="16:9">Thành 16:9 (ngang)</option><option value="1:1">Thành 1:1 (vuông)</option><option value="9:16">Thành 9:16 (dọc)</option><option value="4:5">Thành 4:5</option>
+            <option value="horizontal">Rộng thêm hai bên</option><option value="vertical">Cao thêm trên dưới</option><option value="all">Nới bốn phía (2 lượt)</option>
+          </select>
+          <button class="btn ghost" data-tool="extend">Vẽ tiếp</button>
+        </div>
+        <p class="muted small">AI vẽ thêm cảnh ở phần mới; ảnh của bạn được giữ nguyên ở giữa.</p>
       </details>
 
       <details class="card group">
@@ -172,7 +210,6 @@
           <button class="tool" data-tool="edges">Dò biên <span class="badge cloud">Cloud</span></button>
           <button class="tool" data-tool="depth">Bản đồ độ sâu <span class="badge cloud">Cloud</span></button>
           <button class="tool" data-tool="vectorize">Chuyển SVG <span class="badge cloud">Cloud</span></button>
-          <button class="tool" data-tool="extend">Mở rộng khung <span class="badge basic">Cơ bản</span></button>
         </div>
         <p class="reply" id="toolText" hidden></p>
         <a class="btn ghost" id="svgDownload" download="pixel-pilot.svg" hidden>Tải file SVG</a>

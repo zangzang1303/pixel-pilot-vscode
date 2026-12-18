@@ -52,7 +52,7 @@ async function generate() {
       cap.textContent = `seed ${item.seed} · ${money(item.costUsd)}`;
       button.append(img, cap);
       button.addEventListener('click', async () => {
-        await setImage(item.image, { label: `Sinh ảnh · seed ${item.seed}` });
+        await setImage(item.image, { label: `Sinh ảnh · seed ${item.seed}`, ai: 'generated' });
         switchTab('edit');
         toast('Đã đưa ảnh lên khung. Có thể chỉnh sửa ngay.', true);
       });
@@ -61,7 +61,7 @@ async function generate() {
     $('genGalleryCard').hidden = false;
     if (!$('genKeepSeed').checked) $('genSeed').value = '';
     else if (data.images[0]) $('genSeed').value = String(data.images[0].seed);
-    if (data.images[0] && !state.image) await setImage(data.images[0].image, { label: `Sinh ảnh · seed ${data.images[0].seed}` });
+    if (data.images[0] && !state.image) await setImage(data.images[0].image, { label: `Sinh ảnh · seed ${data.images[0].seed}`, ai: 'generated' });
     const total = data.images.reduce((sum, item) => sum + (item.costUsd || 0), 0);
     toast(`Đã sinh ${data.images.length} ảnh, tổng ${money(total)}.${data.images.length < count ? ' Một số ảnh không sinh được.' : ''}`, true);
   });
