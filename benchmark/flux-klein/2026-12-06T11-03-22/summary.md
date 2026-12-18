@@ -32,6 +32,8 @@ Model: `bfl:flux@3-image-klein` · Tổng chi phí thật: **$0.0561** (ngân s�
 | 06-ket-hop-3-che-do | Đạt: ghế vàng + cốc dời + tranh bị xoá | 9.6 | 0.0036 | `06-ket-hop-3-che-do-after-v2.png` |
 
 Thử nghiệm prompt thủ công (`removeA.png`): $0.0036. **Tổng chi phí phiên này: $0.0669** (key Runware nhóm).
+> **Đính chính (17/12/2026):** xem lại ảnh đã lưu thì ở prompt v1 đèn (ca 05) và tranh (ca 06) **đều đã bị xoá**; lỗi nhìn thấy được của v1 chỉ là ghế ca 06 ngả xanh ô-liu thay vì vàng mù tạt. Nhận xét "không đạt (v1)" ở bảng trên không khớp với ảnh, báo cáo cuối kỳ không dùng nhận xét đó.
+
 So sánh nhanh: `contact-sheet.jpg` (v1), `remove-v2-compare.jpg` (v2).
 
 ## Chọn vùng thông minh bằng Gemini (Copilot C2)

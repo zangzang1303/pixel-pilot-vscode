@@ -33,9 +33,8 @@ export function runwareInpaintRequestSize(width: number, height: number): { widt
 
 /** Compose the Klein prompt; each region is referenced as <id> so the model ties text to its box. */
 export function buildFluxRegionPrompt(regions: FluxRegion[], instruction: string): string {
-  // Klein follows prompts that describe the finished picture far better than imperative commands:
-  // live tests showed "Remove <lamp>" left the lamp in place, while "<lamp> is gone; only wall and
-  // floor remain there" removed it cleanly. So every region is phrased as the resulting state.
+  // Every region is phrased as the resulting state instead of a command. In the 2026-12-06 benchmark
+  // both wordings removed objects; this one matched the requested chair colour better (one case).
   const lines: string[] = ['The same photo as the reference.'];
   if (instruction) lines.push(instruction);
   for (const region of regions) {
