@@ -71,7 +71,7 @@ const bia = phu => [
   ...info.sinhVien.map(s => mid(s, { size: 28 })), mid('', {}, { after: phu ? 900 : 800 }),
   ...info.tenBia.map((s, i) => mid(s.toUpperCase(), { size: 34 }, { after: i < info.tenBia.length - 1 ? 0 : phu ? 1100 : 1500, line: 420 })),
   mid(info.loai.toUpperCase(), { size: 28 }, { after: 160 }), mid(info.monHoc ? `Môn học: ${info.monHoc}` : `Ngành: ${info.nganh}`, { size: 28 }, { after: phu ? 1500 : 3300 }),
-  ...(phu ? [left('Cán bộ hướng dẫn:', info.gvhd, { after: 60 }), new P({ spacing: { after: 2300 }, children: [new T({ text: '(ký tên)', italics: true, size: 26 })] }), ...(info.dongHuongDan ? [left('Cán bộ đồng hướng dẫn:', info.dongHuongDan, { after: 700 })] : [])] : []),
+  ...(phu ? [left('Cán bộ hướng dẫn:', info.gvhd, { after: 2660 }), ...(info.dongHuongDan ? [left('Cán bộ đồng hướng dẫn:', info.dongHuongDan, { after: 700 })] : [])] : []),
   mid(`${info.noi} - ${info.nam}`.toUpperCase(), { size: 24 })];
 const margin = { top: 1418, bottom: 1701, left: 1701, right: 1134 };
 const khung = { margin, borders: { pageBorders: { offsetFrom: 'text' }, ...Object.fromEntries(['Top', 'Bottom', 'Left', 'Right'].map(k => ['pageBorder' + k, { style: B.DOUBLE, size: 6, space: 14, color: '000000' }])) } };
