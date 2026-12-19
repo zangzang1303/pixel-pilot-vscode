@@ -4,11 +4,11 @@
   "truong": "Trường Đại học Công nghệ",
   "loai": "Báo cáo đồ án môn học",
   "nganh": "[Tên ngành]",
-  "gvhd": "[Học hàm, học vị, họ và tên]",
+  "gvhd": "TS. Lê Hồng Hải",
   "dongHuongDan": "",
   "sinhVien": [
     "Lê Tuấn Cảnh – [MSSV]",
-    "[Họ và tên thành viên 2] – [MSSV]"
+    "Hoàng Lê Minh – 23020111"
   ],
   "noi": "Hà Nội",
   "nam": "2026",
@@ -17,5 +17,6 @@
     "hội thoại đa lượt hỗ trợ sinh và",
     "chỉnh sửa ảnh theo vùng trong",
     "môi trường phát triển tích hợp"
-  ]
+  ],
+  "monHoc": "Dự án khoa học"
 }

@@ -38,7 +38,7 @@ const border = () => ({ type: 'solid', pt: 0.75, color: LIL });
     pic(s, before, 8.333, 0, 5, 3.75, 'Phòng khách ban đầu'); pic(s, after, 8.333, 3.75, 5, 3.75, 'Phòng khách sau khi sửa');
     T(s, 'PIXEL PILOT', 0.7, 1.25, 6, 0.45, { fontSize: 20, bold: true, color: LIL, charSpacing: 3 });
     s.addText('Trợ lý AI sửa ảnh bằng hội thoại, ngay trong môi trường lập trình', { placeholder: 'title' });
-    s.addText([...info.sinhVien.map(x => t(x, { breakLine: true })), t('GVHD: ' + info.gvhd, { breakLine: true }), t('Trường Đại học Công nghệ, ĐHQGHN · ' + info.nam)], { placeholder: 'body' });
+    s.addText([...info.sinhVien.map(x => t(x, { breakLine: true })), t('GVHD: ' + info.gvhd, { breakLine: true }), t('Môn Dự án khoa học', { breakLine: true }), t('Trường Đại học Công nghệ, ĐHQGHN · ' + info.nam)], { placeholder: 'body' });
     s.addNotes('[0:00–0:30]\nEm chào thầy và các bạn. Nhóm em xin trình bày đồ án Pixel Pilot, tên đầy đủ là “' + info.tenDeTai + '”.\nBên phải là một ảnh trước và sau khi sửa. Chỉ một lần chạy, chiếc ghế đổi màu, cái cốc dời chỗ và bức tranh biến mất. Phần trình bày khoảng 13 phút, sau đó là demo.'); }
 
   { const s = slide('Một chỉnh sửa nhỏ buộc lập trình viên rời trình soạn thảo', '[0:30–1:20]\nKhi làm một trang web, lập trình viên hay cần những chỉnh sửa nhỏ: đổi màu một vật, tách nền, nén ảnh, xuất icon. Mỗi lần như vậy phải mở phần mềm khác, sửa, tải về, đổi tên rồi chép vào dự án.\nTrợ lý AI trong trình soạn thảo chủ yếu phục vụ mã nguồn, còn công cụ sửa ảnh lại là ứng dụng riêng. Pixel Pilot ghép hai thứ đó: nói hoặc khoanh vùng, xem trước, rồi áp dụng.\nNói rõ: đây là quan sát và động cơ của nhóm, nhóm chưa đo tiết kiệm được bao nhiêu thời gian.');

@@ -70,7 +70,7 @@ const bia = phu => [
   ...(phu ? [] : [new P({ alignment: A.CENTER, spacing: { after: 700 }, children: [image('logo.png', 2.4, 'Logo Trường Đại học Công nghệ')] })]),
   ...info.sinhVien.map(s => mid(s, { size: 28 })), mid('', {}, { after: phu ? 900 : 800 }),
   ...info.tenBia.map((s, i) => mid(s.toUpperCase(), { size: 34 }, { after: i < info.tenBia.length - 1 ? 0 : phu ? 1100 : 1500, line: 420 })),
-  mid(info.loai.toUpperCase(), { size: 28 }, { after: 160 }), mid(`Ngành: ${info.nganh}`, { size: 28 }, { after: phu ? 1500 : 3300 }),
+  mid(info.loai.toUpperCase(), { size: 28 }, { after: 160 }), mid(info.monHoc ? `Môn học: ${info.monHoc}` : `Ngành: ${info.nganh}`, { size: 28 }, { after: phu ? 1500 : 3300 }),
   ...(phu ? [left('Cán bộ hướng dẫn:', info.gvhd, { after: 60 }), new P({ spacing: { after: 2300 }, children: [new T({ text: '(ký tên)', italics: true, size: 26 })] }), ...(info.dongHuongDan ? [left('Cán bộ đồng hướng dẫn:', info.dongHuongDan, { after: 700 })] : [])] : []),
   mid(`${info.noi} - ${info.nam}`.toUpperCase(), { size: 24 })];
 const margin = { top: 1418, bottom: 1701, left: 1701, right: 1134 };
