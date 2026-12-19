@@ -11,7 +11,7 @@ const dau = () => [
   p('Nhóm thực hiện xin cam đoan đồ án “' + info.tenDeTai + '” là kết quả làm việc của nhóm dưới sự hướng dẫn của giảng viên. Các số liệu thực nghiệm được đo trên sản phẩm của nhóm; tệp kết quả gốc và lệnh chạy lại được lưu trong kho mã của dự án.'),
   p('Tài liệu và sản phẩm của tác giả khác đều được trích dẫn. Các mô hình học máy dùng trong sản phẩm do bên thứ ba phát triển; nhóm không huấn luyện các mô hình này.'),
   p('Nhóm có sử dụng công cụ trí tuệ nhân tạo để hỗ trợ lập trình, chụp màn hình, vẽ biểu đồ và soạn thảo. Nhóm đã kiểm tra lại nội dung và chịu trách nhiệm về toàn bộ báo cáo.'),
-  new P({ alignment: 'right', spacing: { before: 300, after: 60 }, children: [new T({ text: 'Hà Nội, ngày 10 tháng 12 năm 2026', italics: true })] }),
+  new P({ alignment: 'right', spacing: { before: 300, after: 60 }, children: [new T({ text: 'Hà Nội, ngày 17 tháng 12 năm 2026', italics: true })] }),
   new P({ alignment: 'right', spacing: { after: 1100 }, children: [new T({ text: 'Nhóm sinh viên thực hiện', bold: true })] }),
   ...info.sinhVien.map(s => new P({ alignment: 'right', spacing: { after: 60 }, children: [new T({ text: s, ...(/\[/.test(s) ? { highlight: 'yellow' } : {}) })] }))];
 
