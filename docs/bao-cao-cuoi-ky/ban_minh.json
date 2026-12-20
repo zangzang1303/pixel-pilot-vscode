@@ -5,7 +5,6 @@
     "Hoàng Lê Minh – 23020111"
   ],
   "dongDoi": "Lê Tuấn Cảnh – 23020013",
-  "hauTo": "Thuộc đồ án nhóm: Pixel Pilot – công cụ hình ảnh AI trong VS Code",
   "phan": [
     "minh_0_mo_dau",
     "minh_1_co_so",
@@ -15,10 +14,11 @@
     "minh_5_danh_gia",
     "minh_6_ket_luan"
   ],
-  "tenDeTai": "Bảo đảm độ tin cậy, lưu trữ phiên và kiểm thử cho tiện ích AI xử lý ảnh trong Visual Studio Code",
+  "tenDeTai": "Xây dựng cơ chế thực thi tin cậy và hệ thống kiểm thử cho tiện ích chỉnh sửa ảnh bằng AI trong môi trường phát triển tích hợp",
   "tenBia": [
-    "Bảo đảm độ tin cậy, lưu trữ phiên",
-    "và kiểm thử cho tiện ích AI",
-    "xử lý ảnh trong Visual Studio Code"
+    "Xây dựng cơ chế thực thi tin cậy",
+    "và hệ thống kiểm thử cho tiện ích",
+    "chỉnh sửa ảnh bằng AI trong",
+    "môi trường phát triển tích hợp"
   ]
 }
