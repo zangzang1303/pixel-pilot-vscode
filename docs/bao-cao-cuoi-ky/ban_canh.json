@@ -5,7 +5,7 @@
     "Lê Tuấn Cảnh – 23020013"
   ],
   "dongDoi": "Hoàng Lê Minh – 23020111",
-  "hauTo": "Phần 1: Tác tử hội thoại Copilot và chỉnh sửa ảnh theo vùng",
+  "hauTo": "Thuộc đồ án nhóm: Pixel Pilot – công cụ hình ảnh AI trong VS Code",
   "phan": [
     "canh_0_mo_dau",
     "nd_1_co_so",
@@ -15,5 +15,11 @@
     "canh_5_web",
     "canh_6_thuc_nghiem",
     "canh_7_ket_luan"
+  ],
+  "tenDeTai": "Xây dựng tác tử hội thoại đa lượt và chỉnh sửa ảnh theo vùng bằng AI trong môi trường phát triển tích hợp",
+  "tenBia": [
+    "Xây dựng tác tử hội thoại đa lượt",
+    "và chỉnh sửa ảnh theo vùng bằng AI",
+    "trong môi trường phát triển tích hợp"
   ]
 }
