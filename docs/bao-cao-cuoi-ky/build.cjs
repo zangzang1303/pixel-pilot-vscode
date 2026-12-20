@@ -51,7 +51,7 @@ const frac = (a, b) => new D.MathFraction({ numerator: a, denominator: b });
 const eq = (id, ...c) => new P({ style: 'Eq', tabStops: [{ type: 'center', position: CW / 2 }, { type: 'right', position: CW }], children: [new T({ children: [new D.Tab()] }), new D.Math({ children: c }), new T({ children: [new D.Tab(), `(${next('CT', id)})`] })] });
 
 const api = { p, li, h1, h2, h3, fig, table, code, eq, M, sub, frac, P, T, runs, info, D, front };
-const parts = ['nd_0_mo_dau', 'nd_1_co_so', 'nd_2_thiet_ke', 'nd_3_chuc_nang', 'nd_4_copilot', 'nd_5_danh_gia', 'nd_6_ket_luan'].map(f => require(`./${f}.cjs`)(api));
+const parts = ['nd_0_mo_dau', 'nd_1_co_so', 'nd_2_thiet_ke', 'nd_3_chuc_nang', 'nd_4_copilot', 'nd_5_cai_dat', 'nd_6_thuc_nghiem', 'nd_7_ket_luan'].map(f => require(`./${f}.cjs`)(api));
 const body = () => parts.flatMap(f => (f.than || f)());
 body(); // lượt 1: thu thập số hình, bảng và tài liệu được trích
 order = [...cited].sort((a, b) => REFS[a].s.localeCompare(REFS[b].s, 'en', { sensitivity: 'base' }));
@@ -99,7 +99,7 @@ const doc = new D.Document({
   sections: [
     { properties: { page: khung }, footers: empty, children: bia(false) },
     { properties: { page: khung }, footers: empty, children: bia(true) },
-    { properties: { page: { margin } }, footers: empty, children: [...parts[0].dau(), ...toc('MỤC LỤC', { headingStyleRange: '1-2' }, true), ...parts[0].vietTat()] },
+    { properties: { page: { margin } }, footers: empty, children: [...parts[0].dau(), ...toc('MỤC LỤC', { headingStyleRange: '1-3' }, true), ...parts[0].vietTat()] },
     { properties: { page: { margin, pageNumbers: { start: 1, formatType: D.NumberFormat.DECIMAL } } },
       footers: { default: new D.Footer({ children: [new P({ alignment: A.CENTER, children: [new T({ children: [D.PageNumber.CURRENT] })] })] }) }, children: [...content, ...refList] }]
 });
