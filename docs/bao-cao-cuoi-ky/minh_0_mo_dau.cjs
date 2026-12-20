@@ -1,0 +1,62 @@
+/** Báo cáo cá nhân phần 2: tóm tắt, lời cam đoan, viết tắt, MỞ ĐẦU. */
+module.exports = ({ p, li, h1, h2, table, P, T, runs, info, front }) => {
+const tt = s => new P({ style: 'TomTat', children: runs(s, { size: 24 }) });
+const dau = () => [
+  front('TÓM TẮT', false, 26),
+  tt('Pixel Pilot là công cụ hình ảnh chạy trong Visual Studio Code do nhóm hai sinh viên xây dựng, cho phép sinh ảnh, sửa ảnh theo vùng, tách nền, phóng to và điều khiển các chức năng này bằng hội thoại tiếng Việt. Phần lớn thao tác gọi tới dịch vụ đám mây tính tiền theo lượt hoặc tới mô hình chạy tại máy, nên mất từ vài giây tới vài chục giây và có thể lỗi giữa chừng. Báo cáo cá nhân này trình bày phần việc của tác giả: làm cho tiện ích VS Code chạy đúng trong những tình huống không lý tưởng đó. Phần trí tuệ nhân tạo, Copilot và bản web do thành viên còn lại đảm nhận và được trình bày trong báo cáo riêng.'),
+  tt('Tác giả xây dựng năm nhóm cơ chế. Thứ nhất, mỗi yêu cầu Canvas có một biên nhận gắn với vân tay SHA-256 của nội dung, nên yêu cầu gửi lặp không chạy lại việc tốn tiền, yêu cầu cùng mã nhưng khác nội dung bị từ chối, và việc huỷ được truyền tới tận lời gọi mạng của Runware, ComfyUI và InvokeAI. Thứ hai, kết quả chỉ được ghi vào lịch sử một lần, đúng phiên và đúng nút ban đầu, kể cả khi người dùng đã chuyển sang phiên khác. Thứ ba, kho phiên được ghi nguyên tử, có phiên bản lược đồ, tự nâng cấp từ bản cũ, từ chối bản mới hơn và cách ly tệp hỏng. Thứ tư, mỗi kết quả ghi rõ nhà cung cấp, chế độ và chi phí là thực, ước tính hay chưa rõ, không bao giờ tự điền con số. Thứ năm, khoá API, chế độ ngoại tuyến và quyền tin cậy thư mục được kiểm tra lại ngay trước mỗi lời gọi.'),
+  tt('Tác giả viết 114 trong 277 ca kiểm thử tự động của dự án, ba bộ kiểm thử đầu cuối (trong Extension Host, qua giao diện bằng giao thức DevTools và trên gói VSIX đã cài), quy trình tích hợp liên tục chạy song song trên Linux và Windows, và bộ đo hiệu năng tại máy. Trên máy thử, ghi một nút vào phiên 100 nút mất 2,19 ms (trung vị), nạp lại phiên mất 4,80 ms; chuỗi xử lý ảnh 3840 × 2160 mất 2,3 giây (trung vị 20 lần). Giảm số luồng của Sharp từ 16 xuống 4 làm bộ nhớ đỉnh giảm từ 307,6 xuống 135,7 MiB nhưng p95 tăng từ 2.642 lên 3.230 ms. Kiểm tra phụ thuộc ban đầu phát hiện ba lỗ hổng đã công bố và đã được xử lý về 0.'),
+  tt('Các cơ chế trên được chứng minh bằng kiểm thử với dịch vụ giả lập và một số lần chạy thật; chưa có thử nghiệm cài mới trên máy sạch, nâng cấp tại chỗ hay phiên dùng kéo dài nhiều giờ.'),
+  new P({ style: 'TomTat', indent: { firstLine: 0 }, children: [new T({ text: 'Từ khóa: ', bold: true, italics: true, size: 24 }), new T({ text: 'tiện ích VS Code, huỷ yêu cầu, tính luỹ đẳng, lưu trữ nguyên tử, kiểm thử đầu cuối, tích hợp liên tục.', bold: true, italics: true, size: 24 })] }),
+  front('LỜI CAM ĐOAN'),
+  p('Tôi xin cam đoan báo cáo cá nhân “' + info.tenDeTai + ' – ' + info.hauTo + '” trình bày phần việc do tôi trực tiếp thực hiện trong đồ án nhóm, dưới sự hướng dẫn của giảng viên. Phần việc của thành viên cùng nhóm, ' + info.dongDoi + ', chỉ được nhắc tới khi cần để hiểu bối cảnh và được ghi rõ là của bạn. Các số liệu đo được lấy từ tệp kết quả lưu trong kho mã của dự án, kèm lệnh để chạy lại.'),
+  p('Các công trình, sản phẩm và tài liệu của tác giả khác được sử dụng trong báo cáo đều được trích dẫn và liệt kê trong phần Tài liệu tham khảo. Những mô hình học máy và phần mềm mã nguồn mở mà sản phẩm gọi tới do bên thứ ba phát triển.'),
+  p('Trong quá trình thực hiện, tôi có sử dụng công cụ trí tuệ nhân tạo để hỗ trợ lập trình và soạn thảo. Tôi đã kiểm tra lại nội dung và chịu trách nhiệm về toàn bộ báo cáo.'),
+  new P({ alignment: 'right', spacing: { before: 300, after: 60 }, children: [new T({ text: 'Hà Nội, ngày 17 tháng 12 năm 2026', italics: true })] }),
+  new P({ alignment: 'right', spacing: { after: 1100 }, children: [new T({ text: 'Sinh viên thực hiện', bold: true })] }),
+  ...info.sinhVien.map(s => new P({ alignment: 'right', spacing: { after: 60 }, children: [new T({ text: s })] }))];
+
+const vietTat = () => [front('BẢNG KÝ HIỆU VÀ CHỮ VIẾT TẮT'), ...table(null, [1.8, 5.2, 6], [['Viết tắt', 'Tên đầy đủ', 'Giải thích'],
+  ['AI', 'Artificial Intelligence', 'Trí tuệ nhân tạo'], ['API', 'Application Programming Interface', 'Giao diện lập trình ứng dụng'],
+  ['CI', 'Continuous Integration', 'Tích hợp liên tục: tự động dựng và kiểm thử mỗi khi có thay đổi'], ['DAG', 'Directed Acyclic Graph', 'Đồ thị có hướng không chu trình'],
+  ['E2E', 'End-to-End', 'Kiểm thử đầu cuối, đi qua toàn bộ hệ thống như người dùng thật'], ['IME', 'Input Method Editor', 'Bộ gõ ghép chữ, ví dụ bộ gõ tiếng Việt'],
+  ['JSON', 'JavaScript Object Notation', 'Định dạng trao đổi dữ liệu dạng văn bản'], ['p50, p95', 'Percentile 50, 95', 'Giá trị mà 50%, 95% số lần đo không vượt quá'],
+  ['RSS', 'Resident Set Size', 'Lượng bộ nhớ vật lý tiến trình đang chiếm'], ['SHA-256', 'Secure Hash Algorithm 256-bit', 'Hàm băm cho giá trị 256 bit'],
+  ['UI', 'User Interface', 'Giao diện người dùng'], ['VSIX', 'Visual Studio Extension package', 'Gói cài đặt tiện ích của VS Code']])];
+
+const than = () => [h1('MỞ ĐẦU', '0'),
+  h2('Tính cần thiết của đề tài'),
+  p('Lập trình viên thường phải rời trình soạn thảo để chuẩn bị hình ảnh cho dự án: tách nền, đổi màu một vật, phóng to, nén ảnh. Đồ án Pixel Pilot đưa các việc đó vào ngay Visual Studio Code bằng cách gọi các mô hình sinh và sửa ảnh, trên đám mây hoặc tại máy. Ý tưởng đơn giản, nhưng một công cụ như vậy chỉ dùng được hằng ngày nếu nó đáng tin, và độ tin cậy ở đây khó hơn ở một phần mềm thông thường vì ba lý do.'),
+  li('**Thao tác chậm và tốn tiền.** Một lần sửa ảnh mất 5 đến 30 giây và bị tính phí theo lượt. Người dùng sốt ruột bấm lại, mạng chập chờn khiến giao diện gửi lại, hay đổi ý và bấm huỷ. Nếu không xử lý cẩn thận, mỗi tình huống đó có thể biến thành một lần trả tiền thừa hoặc một ảnh hiện ra ở chỗ không ai yêu cầu.'),
+  li('**Kết quả là tài sản của người dùng.** Ảnh do mô hình sinh mang tính ngẫu nhiên, không tạo lại y hệt được. Một lần ghi lịch sử bị đứt giữa chừng hay một tệp phiên hỏng có thể làm mất công sức của cả buổi làm việc.'),
+  li('**Nhiều nhà cung cấp, nhiều cách hỏng.** Runware, Gemini, ComfyUI và InvokeAI mỗi bên có giao thức, thông báo lỗi và cách tính tiền riêng. Nếu mỗi chỗ gọi tự xử lý theo kiểu của mình, các lỗi sẽ không nhất quán và người dùng không biết kết quả từ đâu ra, tốn bao nhiêu.'),
+  p('Các hướng dẫn xây dựng tiện ích của VS Code mô tả cách đăng ký lệnh và hiển thị webview, nhưng không nói gì về những vấn đề trên. Đây là phần việc mà tác giả nhận trong nhóm.'),
+  h2('Ý nghĩa khoa học và thực tiễn'),
+  p('**Về mặt khoa học**, báo cáo trình bày cách áp dụng các nguyên lý quen thuộc của hệ phân tán, gồm luỹ đẳng theo mã yêu cầu, ranh giới ghi nhận và ghi nguyên tử, vào một bối cảnh ít được bàn tới: công cụ AI tương tác chạy trong IDE, nơi chi phí của một lần chạy lại được tính bằng tiền thật và người dùng có thể đổi phiên giữa lúc yêu cầu đang chạy. Báo cáo cũng ghi lại số liệu đo về chi phí của các cơ chế đó và một quan sát về sự đánh đổi giữa bộ nhớ và độ trễ của thư viện xử lý ảnh.'),
+  p('**Về mặt thực tiễn**, kết quả là một tiện ích có bộ kiểm thử tự động, kiểm thử đầu cuối và quy trình phát hành chạy được trên hai hệ điều hành, đủ để nhóm thay đổi mã mạnh tay trong những tuần cuối mà không làm hỏng các chức năng đã có.'),
+  h2('Bối cảnh nhóm và phân công'),
+  p('Đồ án do nhóm hai sinh viên thực hiện từ ngày 17/09/2026 đến ngày 17/12/2026. Hai thành viên cùng thảo luận mục tiêu và thiết kế tổng thể, sau đó chia việc theo hai mảng ít chồng lấn như {#b-phan-cong}. Báo cáo này chỉ đi sâu vào mảng thứ hai.'),
+  ...table('Phân công công việc trong nhóm', [3.4, 5.4, 4.6], [['Mảng việc', 'Nội dung chính', 'Người thực hiện'],
+    ['Trí tuệ nhân tạo và trải nghiệm', 'Khảo sát, chọn mô hình, sửa ảnh theo vùng bằng FLUX.3 Klein, Gemini tìm vật và kiểm tra kết quả, vẽ tiếp khung, Copilot nhiều lượt, giao diện, bản web công khai, các đợt đánh giá chất lượng', 'Lê Tuấn Cảnh (báo cáo riêng)'],
+    ['Độ tin cậy và phát hành tiện ích', 'Vòng đời yêu cầu và huỷ, ghi lịch sử phiên, di chuyển dữ liệu, nguồn gốc và chi phí, khoá bí mật, mô hình chạy tại máy, xử lý hàng loạt, đo hiệu năng, kiểm thử đầu cuối, CI và đóng gói VSIX', 'Hoàng Lê Minh (báo cáo này)']], { id: 'b-phan-cong' }),
+  p('Tác giả có 31 lần ghi nhận thay đổi vào kho mã chung, từ ngày 27/10/2026 đến ngày 07/12/2026. Theo thống kê dòng mã còn tồn tại tại ngày 17/12/2026, tác giả viết 2.617 trong 19.707 dòng của lõi tiện ích, 2.648 trong 6.025 dòng kiểm thử, 961 trong 5.055 dòng kịch bản và 114 trong 277 ca kiểm thử. Số dòng ít hơn nhiều so với thành viên còn lại, vì phần lớn việc của tác giả là sửa và siết chặt những đường xử lý đã có chứ không viết chức năng mới: một thay đổi về huỷ yêu cầu thường chỉ vài chục dòng mã nhưng đi kèm vài ca kiểm thử dựng lại đúng thời điểm gây lỗi.'),
+  h2('Mục tiêu và câu hỏi nghiên cứu'),
+  p('Mục tiêu của phần việc này là làm cho các thao tác của tiện ích chạy đúng khi gặp lỗi mạng, huỷ, gửi lặp, đổi phiên giữa chừng và tệp hỏng, đồng thời xây dựng hệ thống kiểm thử để giữ được tính đúng đó qua các lần thay đổi. Báo cáo trả lời bốn câu hỏi:'),
+  li('**CH1.** Có thể bảo đảm rằng một yêu cầu bị gửi lặp hoặc bị huỷ không chạy lại việc tốn tiền và không ghi kết quả muộn vào lịch sử hay không, và giới hạn của sự bảo đảm đó là gì?'),
+  li('**CH2.** Kho phiên có giữ được lịch sử khi việc ghi bị lỗi, khi tệp hỏng và khi lược đồ dữ liệu thay đổi không, với chi phí thời gian chấp nhận được?'),
+  li('**CH3.** Làm thế nào để mọi kết quả cho biết đúng nó do ai tạo ra và tốn bao nhiêu, kể cả khi nhà cung cấp không trả về chi phí?'),
+  li('**CH4.** Bộ kiểm thử tự động, kiểm thử đầu cuối và quy trình CI phát hiện được những loại lỗi nào, và còn bỏ sót những gì?'),
+  h2('Đối tượng, phạm vi và phương pháp nghiên cứu'),
+  p('**Đối tượng nghiên cứu** là các đường xử lý dài trong tiện ích: từ lúc giao diện gửi yêu cầu, qua lớp điều hợp tới nhà cung cấp, tới lúc kết quả được ghi vào lịch sử phiên trên đĩa. **Phạm vi** giới hạn ở tiện ích VS Code; bản web công khai dùng chung một phần lõi nhưng có cơ chế bảo vệ riêng, nằm ngoài báo cáo này. Báo cáo không đánh giá chất lượng ảnh do mô hình tạo ra.'),
+  p('**Phương pháp.** Với mỗi đường xử lý, tác giả liệt kê những thời điểm có thể xảy ra sự cố, chẳng hạn huỷ trước khi gửi, huỷ khi đang chờ, kết quả về sau khi đã huỷ, ghi đĩa lỗi sau khi đã sửa bộ nhớ. Sau đó tác giả viết ca kiểm thử dựng lại đúng thời điểm đó bằng nhà cung cấp giả lập, sửa mã cho tới khi ca kiểm thử đạt, rồi đưa ca kiểm thử vào CI để lỗi không quay lại. Hiệu năng được đo bằng kịch bản có đầu vào cố định và ghi lại phiên bản phần mềm, cấu hình máy.'),
+  h2('Đóng góp cá nhân'),
+  li('Dịch vụ vòng đời yêu cầu Canvas với biên nhận, vân tay nội dung và khoá ghi nhận; truyền tín hiệu huỷ qua Runware, ComfyUI, InvokeAI và xử lý hàng loạt.'),
+  li('Bộ thực thi sinh ảnh thống nhất cho InvokeAI và ComfyUI, các dịch vụ ghi kết quả vào lịch sử theo đúng phiên, đúng nút, và giai đoạn xem trước trước khi áp dụng.'),
+  li('Kho phiên có lược đồ phiên bản 2, nâng cấp từ bản 1 kèm bản sao lưu, từ chối bản mới hơn, cách ly tệp hỏng và hoàn tác bộ nhớ khi ghi lỗi.'),
+  li('Chuẩn hoá nguồn gốc và trạng thái chi phí của mọi kết quả ảnh; nhãn hiển thị tương ứng trên giao diện.'),
+  li('Kho bí mật nhiều nhà cung cấp, kiểm tra lại chính sách ngay trước lời gọi; chẩn đoán cài đặt mô hình tại máy.'),
+  li('114 ca kiểm thử, ba bộ kiểm thử đầu cuối, quy trình CI trên Linux và Windows, bộ đo hiệu năng và công cụ hỗ trợ chấm chất lượng hai người.'),
+  h2('Bố cục báo cáo'),
+  p('Ngoài phần Mở đầu và Kết luận, báo cáo gồm năm chương. **Chương 1** trình bày kiến thức nền về kiến trúc tiện ích VS Code, tác vụ mạng dài, lưu trữ bền vững, mô hình chạy tại máy và kiểm thử phần mềm có AI. **Chương 2** phân tích các tình huống lỗi và trình bày thiết kế. **Chương 3** mô tả cài đặt từng cơ chế. **Chương 4** trình bày hệ thống kiểm thử và quy trình phát hành. **Chương 5** là kết quả đo, đánh giá và thảo luận.')];
+return Object.assign(than, { dau, vietTat, than });
+};

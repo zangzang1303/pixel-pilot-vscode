@@ -4,7 +4,9 @@ const fs = require('fs'), path = require('path');
 const D = require('docx');
 const { Paragraph: P, TextRun: T, Table, TableRow, TableCell, AlignmentType: A, HeadingLevel: H, WidthType: W, BorderStyle: B, MathRun: M } = D;
 const here = __dirname, FONT = 'Times New Roman', CW = 9070; // bề rộng chữ 16 cm
-const info = JSON.parse(fs.readFileSync(path.join(here, 'thong_tin.json'), 'utf8'));
+const BAN = process.env.BAN || '';
+const info = { ...JSON.parse(fs.readFileSync(path.join(here, 'thong_tin.json'), 'utf8')), ...(BAN ? JSON.parse(fs.readFileSync(path.join(here, `ban_${BAN}.json`), 'utf8')) : {}) };
+const TEN = info.tenTep || 'Bao_cao_Pixel_Pilot';
 const TODO = v => /\[/.test(v);
 
 // ---------- trích dẫn [@khoá] và tham chiếu {#mã} ----------
@@ -51,7 +53,7 @@ const frac = (a, b) => new D.MathFraction({ numerator: a, denominator: b });
 const eq = (id, ...c) => new P({ style: 'Eq', tabStops: [{ type: 'center', position: CW / 2 }, { type: 'right', position: CW }], children: [new T({ children: [new D.Tab()] }), new D.Math({ children: c }), new T({ children: [new D.Tab(), `(${next('CT', id)})`] })] });
 
 const api = { p, li, h1, h2, h3, fig, table, code, eq, M, sub, frac, P, T, runs, info, D, front };
-const parts = ['nd_0_mo_dau', 'nd_1_co_so', 'nd_2_thiet_ke', 'nd_3_chuc_nang', 'nd_4_copilot', 'nd_5_cai_dat', 'nd_6_thuc_nghiem', 'nd_7_ket_luan'].map(f => require(`./${f}.cjs`)(api));
+const parts = (info.phan || ['nd_0_mo_dau', 'nd_1_co_so', 'nd_2_thiet_ke', 'nd_3_chuc_nang', 'nd_4_copilot', 'nd_5_cai_dat', 'nd_6_thuc_nghiem', 'nd_7_ket_luan']).map(f => require(`./${f}.cjs`)(api));
 const body = () => parts.flatMap(f => (f.than || f)());
 body(); // lượt 1: thu thập số hình, bảng và tài liệu được trích
 order = [...cited].sort((a, b) => REFS[a].s.localeCompare(REFS[b].s, 'en', { sensitivity: 'base' }));
@@ -69,7 +71,8 @@ const bia = phu => [
   mid(info.daiHoc.toUpperCase(), { size: 24 }), mid(info.truong.toUpperCase(), { size: 24 }, { after: phu ? 1300 : 260 }),
   ...(phu ? [] : [new P({ alignment: A.CENTER, spacing: { after: 700 }, children: [image('logo.png', 2.4, 'Logo Trường Đại học Công nghệ')] })]),
   ...info.sinhVien.map(s => mid(s, { size: 28 })), mid('', {}, { after: phu ? 900 : 800 }),
-  ...info.tenBia.map((s, i) => mid(s.toUpperCase(), { size: 34 }, { after: i < info.tenBia.length - 1 ? 0 : phu ? 1100 : 1500, line: 420 })),
+  ...info.tenBia.map((s, i) => mid(s.toUpperCase(), { size: 34 }, { after: i < info.tenBia.length - 1 || info.hauTo ? 0 : phu ? 1100 : 1500, line: 420 })),
+  ...(info.hauTo ? [mid(info.hauTo, { size: 30 }, { before: 200, after: phu ? 900 : 1300, line: 360 })] : []),
   mid(info.loai.toUpperCase(), { size: 28 }, { after: 160 }), mid(info.monHoc ? `Môn học: ${info.monHoc}` : `Ngành: ${info.nganh}`, { size: 28 }, { after: phu ? 1500 : 3300 }),
   ...(phu ? [left('Cán bộ hướng dẫn:', info.gvhd, { after: 2660 }), ...(info.dongHuongDan ? [left('Cán bộ đồng hướng dẫn:', info.dongHuongDan, { after: 700 })] : [])] : []),
   mid(`${info.noi} - ${info.nam}`.toUpperCase(), { size: 24 })];
@@ -103,4 +106,4 @@ const doc = new D.Document({
     { properties: { page: { margin, pageNumbers: { start: 1, formatType: D.NumberFormat.DECIMAL } } },
       footers: { default: new D.Footer({ children: [new P({ alignment: A.CENTER, children: [new T({ children: [D.PageNumber.CURRENT] })] })] }) }, children: [...content, ...refList] }]
 });
-D.Packer.toBuffer(doc).then(b => { fs.writeFileSync(path.join(here, 'Bao_cao_Pixel_Pilot.docx'), b); console.log('docx', (b.length / 1e6).toFixed(2), 'MB; chữ trong đoạn văn', words, '; hình', [...labels.values()].filter(v => v.startsWith('Hình')).length, '; tài liệu', order.length); });
+D.Packer.toBuffer(doc).then(b => { fs.writeFileSync(path.join(here, TEN + '.docx'), b); console.log('docx', (b.length / 1e6).toFixed(2), 'MB; chữ trong đoạn văn', words, '; hình', [...labels.values()].filter(v => v.startsWith('Hình')).length, '; tài liệu', order.length); });

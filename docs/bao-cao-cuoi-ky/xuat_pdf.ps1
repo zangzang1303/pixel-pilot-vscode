@@ -1,5 +1,6 @@
 # Cap nhat muc luc bang Word roi xuat PDF. Duong dan phai la chuoi thuong (khong dung ket qua Join-Path truc tiep), neu khong Word treo.
-$docx = [string]::Concat($PSScriptRoot, '\Bao_cao_Pixel_Pilot.docx'); $pdf = [string]::Concat($PSScriptRoot, '\Bao_cao_Pixel_Pilot.pdf')
+param([string]$ten = 'Bao_cao_Pixel_Pilot')
+$docx = [string]::Concat($PSScriptRoot, '\', $ten, '.docx'); $pdf = [string]::Concat($PSScriptRoot, '\', $ten, '.pdf')
 $w = New-Object -ComObject Word.Application; $w.DisplayAlerts = 0
 try {
   $d = $w.Documents.Open($docx)

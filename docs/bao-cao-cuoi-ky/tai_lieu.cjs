@@ -1,6 +1,12 @@
 /** Tài liệu tham khảo. s: khoá sắp xếp ABC (họ tác giả đầu hoặc tên cơ quan); t: nội dung theo mẫu PL04. Chỉ mục được trích mới in ra. */
 const web = (s, t, u, ngay = '16/12/2026') => ({ s, t: `${t}, ${u}, truy cập ngày ${ngay}.` });
 module.exports = {
+  grayreuter: { s: 'Gray', t: 'Gray J., Reuter A., *Transaction Processing: Concepts and Techniques*, Morgan Kaufmann, 1993.' },
+  helland: { s: 'Helland', t: 'Helland P., “Idempotence is not a medical condition”, *Communications of the ACM*, Vol. 55(5), 2012, pp. 56-65.' },
+  meszaros: { s: 'Meszaros', t: 'Meszaros G., *xUnit Test Patterns: Refactoring Test Code*, Addison-Wesley, 2007.' },
+  nygard: { s: 'Nygard', t: 'Nygard M. T., *Release It! Design and Deploy Production-Ready Software*, Pragmatic Bookshelf, 2007.' },
+  pillai: { s: 'Pillai', t: 'Pillai T. S., Chidambaram V., Alagappan R., Al-Kiswany S., Arpaci-Dusseau A. C., Arpaci-Dusseau R. H., “All file systems are not created equal: On the complexity of crafting crash-consistent applications”, *Proceedings of USENIX OSDI*, 2014.' },
+  venti: { s: 'Quinlan', t: 'Quinlan S., Dorward S., “Venti: A new approach to archival storage”, *Proceedings of USENIX FAST*, 2002.' },
   adobe: web('Adobe', 'Adobe, “Work with AI Assistant”, *Photoshop on desktop Help*', 'https://helpx.adobe.com/photoshop/desktop/use-ai-assistant/work-with-ai-assistant.html'),
   berlage: { s: 'Berlage', t: 'Berlage T., “A selective undo mechanism for graphical user interfaces based on command objects”, *ACM Transactions on Computer-Human Interaction*, Vol. 1(3), 1994, pp. 269-294.' },
   ip2p: { s: 'Brooks', t: 'Brooks T., Holynski A., Efros A. A., “InstructPix2Pix: Learning to follow image editing instructions”, *Proceedings of CVPR*, 2023, arXiv:2211.09800.' },

@@ -1,0 +1,8 @@
+{
+  "tenTep": "Bao_cao_ca_nhan_Hoang_Le_Minh",
+  "loai": "Báo cáo cá nhân – Đồ án môn học",
+  "sinhVien": ["Hoàng Lê Minh – 23020111"],
+  "dongDoi": "Lê Tuấn Cảnh – 23020013",
+  "hauTo": "Phần 2: Độ tin cậy, lưu trữ phiên và kiểm thử tiện ích VS Code",
+  "phan": ["minh_0_mo_dau", "minh_1_co_so", "minh_2_thiet_ke", "minh_3_cai_dat", "minh_4_kiem_thu", "minh_5_danh_gia", "minh_6_ket_luan"]
+}

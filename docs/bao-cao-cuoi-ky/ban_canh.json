@@ -1,0 +1,19 @@
+{
+  "tenTep": "Bao_cao_ca_nhan_Le_Tuan_Canh",
+  "loai": "Báo cáo cá nhân – Đồ án môn học",
+  "sinhVien": [
+    "Lê Tuấn Cảnh – 23020013"
+  ],
+  "dongDoi": "Hoàng Lê Minh – 23020111",
+  "hauTo": "Phần 1: Tác tử hội thoại Copilot và chỉnh sửa ảnh theo vùng",
+  "phan": [
+    "canh_0_mo_dau",
+    "nd_1_co_so",
+    "canh_2_thiet_ke",
+    "canh_3_chuc_nang",
+    "canh_4_copilot",
+    "canh_5_web",
+    "canh_6_thuc_nghiem",
+    "canh_7_ket_luan"
+  ]
+}
